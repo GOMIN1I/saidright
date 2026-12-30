@@ -14,6 +14,8 @@ import SaidrightCore
         case switchMode
         /// Reopen or close the last language tip.
         case lastTip
+        /// Speak one language, get another: opens the translation card or finishes it.
+        case translate
         /// Esc while a session is active.
         case cancel
     }
@@ -28,6 +30,8 @@ import SaidrightCore
         var switchConflict = false
         var tipRegistered = false
         var tipConflict = false
+        var translateRegistered = false
+        var translateConflict = false
         var secureInput = false
     }
 
@@ -152,6 +156,7 @@ import SaidrightCore
     private static let dictationID: UInt32 = 1
     private static let switchID: UInt32 = 2
     private static let tipID: UInt32 = 3
+    private static let translateID: UInt32 = 4
 
     private func registerCombos() {
         for ref in hotKeyRefs.values { UnregisterEventHotKey(ref) }
@@ -177,6 +182,13 @@ import SaidrightCore
             let result = register(id: Self.tipID, code: settings.tipKeyCode, modifiers: settings.tipModifiers)
             status.tipRegistered = result == noErr
             status.tipConflict = result == OSStatus(eventHotKeyExistsErr)
+        }
+        status.translateRegistered = false
+        status.translateConflict = false
+        if settings.translateEnabled {
+            let result = register(id: Self.translateID, code: settings.translateKeyCode, modifiers: settings.translateModifiers)
+            status.translateRegistered = result == noErr
+            status.translateConflict = result == OSStatus(eventHotKeyExistsErr)
         }
     }
 
@@ -207,6 +219,8 @@ import SaidrightCore
             onEvent?(.switchMode)
         case Self.tipID where pressed:
             onEvent?(.lastTip)
+        case Self.translateID where pressed:
+            onEvent?(.translate)
         case Self.dictationID:
             if settings.behavior == .hold { onEvent?(pressed ? .holdBegan : .holdEnded) } else if pressed { onEvent?(.toggle) }
         default:

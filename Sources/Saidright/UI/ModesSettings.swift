@@ -12,20 +12,20 @@ struct ModesSettings: View {
         @Bindable var model = model
         SettingsGroup(title: tr("modes.list"), footer: tr("modes.listFooter")) {
             ForEach(model.modes.modes) { mode in
-                HStack(spacing: DS.Space.s) {
-                    Image(systemName: mode.symbol).frame(width: 18)
-                    Text(mode.name).font(DS.Font.body)
-                    if mode.id == model.activeMode.id { Text(tr("modes.active")).font(.system(size: 10)).foregroundStyle(DS.Palette.secondaryText) }
-                    Spacer()
-                    ModeSummary(mode: mode)
+                Button { selection = mode.id } label: {
+                    HStack(spacing: DS.Space.s) {
+                        Image(systemName: mode.symbol).frame(width: 18)
+                        Text(mode.name).font(DS.Font.body).multilineTextAlignment(.leading)
+                        if mode.id == model.activeMode.id { Text(tr("modes.active")).font(.system(size: 10)).foregroundStyle(DS.Palette.secondaryText) }
+                        Spacer()
+                        ModeSummary(mode: mode)
+                    }
+                    .padding(.vertical, 4).padding(.horizontal, 6)
+                    .background(selection == mode.id ? DS.Palette.signal.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: DS.Radius.small))
+                    .contentShape(Rectangle())
                 }
-                .padding(.vertical, 4).padding(.horizontal, 6)
-                .background(selection == mode.id ? DS.Palette.signal.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: DS.Radius.small))
-                .contentShape(Rectangle())
-                .onTapGesture { selection = mode.id }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction { selection = mode.id }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selection == mode.id ? .isSelected : [])
             }
             HStack {
                 Button(tr("modes.duplicate")) { if let id = selection ?? model.modes.activeModeID, let copy = model.modes.duplicate(id, suffix: tr("modes.copySuffix")) { selection = copy.id } }
@@ -85,10 +85,14 @@ struct ModeEditor: View {
                 Picker(tr("modes.recognizer"), selection: $mode.recognizer) {
                     Text(tr("engine.auto")).tag(RecognizerChoice.auto)
                     Divider()
+                    Text(tr("engine.native")).tag(RecognizerChoice.native)
                     Text(tr("engine.whisper")).tag(RecognizerChoice.whisper)
                     Text(tr("engine.parakeet")).tag(RecognizerChoice.parakeet)
                     Text(tr("engine.apple")).tag(RecognizerChoice.appleDictation).disabled(!AppleDictation.isAvailable)
                 }.labelsHidden().fixedSize()
+            }
+            if model.engine(for: mode) == .native, NativeInstallation.installed(ModelCatalog.nativeModel(spokenLanguages: mode.spokenLanguages)) == nil {
+                Label(tr("notice.installNative"), systemImage: "arrow.down.circle").font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText)
             }
             if mode.recognizer == .parakeet {
                 switch ModelCatalog.parakeetFit(spokenLanguages: mode.spokenLanguages) {
@@ -149,7 +153,8 @@ struct ModeEditor: View {
                 Picker(tr("modes.output"), selection: $mode.output) { ForEach(OutputAction.allCases, id: \.self) { Text(tr("output.\($0.rawValue)")).tag($0) } }.labelsHidden().fixedSize()
             }
             if mode.needsProviderAutomatically {
-                Label(model.settings.provider.localOnly && !model.settings.provider.isOnDevice ? tr("modes.blockedLocalOnly") : tr("modes.usesProvider", model.settings.provider.endpointHost ?? "—"), systemImage: "network")
+                let provider = model.settings.provider, blocked = provider.localOnly && !provider.isOnDevice
+                Label(blocked ? tr("modes.blockedLocalOnly") : provider.isOnDevice ? tr("modes.editsHere", provider.displayName) : tr("modes.usesProvider", provider.endpointHost ?? "—"), systemImage: provider.isOnDevice ? "lock" : "network")
                     .font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText)
             } else {
                 Label(tr("modes.fullyLocal"), systemImage: "lock").font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText)
@@ -173,9 +178,23 @@ struct ModeEditor: View {
         }
     }
 
+    private var nativeModelName: String {
+        let entry = ModelCatalog.nativeModel(spokenLanguages: mode.spokenLanguages)
+        return tr("model.\(entry.id).name")
+    }
+
+    private var engineName: String {
+        switch model.engine(for: mode) {
+        case .native: nativeModelName
+        case .parakeet: tr("engine.parakeetShort")
+        default: tr("engine.whisperShort")
+        }
+    }
+
     private var recognizerDetail: String {
         switch mode.recognizer {
-        case .auto: tr("modes.autoDetail", model.engine(for: mode) == .parakeet ? tr("engine.parakeetShort") : tr("engine.whisperShort"))
+        case .auto: tr("modes.autoDetail", engineName)
+        case .native: tr("modes.nativeDetail")
         case .whisper: tr("modes.whisperDetail")
         case .parakeet: tr("modes.parakeetDetail")
         case .appleDictation: tr("modes.appleDetail")
@@ -241,10 +260,7 @@ struct LanguageMultiPicker: View {
                 }
             }
         } label: {
-            HStack(spacing: 4) {
-                Text(selection.isEmpty ? tr("lang.auto") : selection.compactMap { LanguageCatalog.info($0)?.nativeName }.joined(separator: ", ")).lineLimit(1)
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9))
-            }
+            Text(selection.isEmpty ? tr("lang.auto") : selection.compactMap { LanguageCatalog.info($0)?.nativeName }.joined(separator: ", ")).lineLimit(1)
         }
         .fixedSize()
         .help(tr("lang.coverageHelp"))

@@ -1,6 +1,8 @@
 # How recognition works
 
-Saidright has three recognizers. Each mode chooses one, or *Automatic*. From the user's point of view a mode is "one recognizer that understands my languages"; this page explains what happens underneath and why it is built this way.
+> **Since 2.0** the native engine comes first. GigaAM Multilingual v2 (or, for languages it does not know, a compact Whisper) runs inside the app without Python. *Automatic* uses it as soon as its model is installed; the engines below remain for people who already have them. Pieces of at most 15 s cut in pauses, a second look at voiced gaps, recognition while the person speaks. Numbers: [eval/results/2026-12-29-native-engine.md](../eval/results/2026-12-29-native-engine.md); code: `SpeechPieces.swift`, `NativeEngine.swift`.
+
+Saidright has three older recognizers. Each mode chooses one, or *Automatic*. From the user's point of view a mode is "one recognizer that understands my languages"; this page explains what happens underneath and why it is built this way.
 
 ## The engines
 

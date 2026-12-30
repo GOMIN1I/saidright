@@ -83,6 +83,12 @@ public enum EditorPrompt {
             text = String(text.dropFirst(3).dropLast(3))
             if let newline = text.firstIndex(of: "\n"), !text[..<newline].contains(" ") { text = String(text[text.index(after: newline)...]) }
         }
+        // Small models close tags nobody opened ("…</answer>") at the end of their answer.
+        while let stray = text.range(of: #"\s*</[A-Za-z_]+>\s*$"#, options: .regularExpression) {
+            let name = text[stray].filter { $0.isLetter || $0 == "_" }
+            if text.contains("<\(name)>") || text.contains("<\(name) ") { break }
+            text.removeSubrange(stray)
+        }
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
@@ -95,6 +101,10 @@ public struct IntegrityReport: Equatable, Sendable {
         case numbersChanged
         case linksChanged
         case negationDropped
+        /// Words of one language were replaced by another language.
+        case translated
+        /// The model did what the dictation asks for instead of editing it.
+        case answered
         case tooLong
         case tooShort
     }
@@ -113,6 +123,8 @@ public struct IntegrityReport: Equatable, Sendable {
         if !rawNumbers.isSubset(of: editedNumbers) { issues.append(.numbersChanged) }
         if !links(in: raw).isSubset(of: links(in: edited)) { issues.append(.linksChanged) }
         if negations(in: edited) < negations(in: raw) { issues.append(.negationDropped) }
+        if translated(raw: raw, edited: edited) { issues.append(.translated) }
+        if answered(raw: raw, edited: trimmed, level: level) { issues.append(.answered) }
 
         // Markdown syntax (list markers, checkboxes, heading marks, table pipes) is layout, not
         // added content, so lengths are compared without it.
@@ -127,8 +139,46 @@ public struct IntegrityReport: Equatable, Sendable {
             break
         }
 
-        let blocking: Set<Issue> = level == .rewrite ? [.empty, .linksChanged, .tooLong] : [.empty, .numbersChanged, .linksChanged, .tooLong, .tooShort]
+        let blocking: Set<Issue> = level == .rewrite ? [.empty, .linksChanged, .tooLong, .translated, .answered] : [.empty, .numbersChanged, .linksChanged, .tooLong, .tooShort, .translated, .answered]
         return .init(issues: issues, reject: issues.contains { blocking.contains($0) })
+    }
+
+    /// Small models like to translate the smaller language of mixed speech ("push the changes" →
+    /// "push'нул изменения"): most words of one alphabet are gone and words of the other came in
+    /// their place. Losing words alone is not translation: "make a table with…" disappears once
+    /// the table is there.
+    static func translated(raw: String, edited: String) -> Bool {
+        let latin = #"\p{Latin}{2,}"#, cyrillic = #"\p{Cyrillic}{2,}"#
+        func missing(_ pattern: String, of a: String, in b: String) -> (missing: Int, total: Int) {
+            let all = words(pattern, in: a), other = Set(words(pattern, in: b).map { $0.prefix(4) })
+            return (all.filter { !other.contains($0.prefix(4)) }.count, all.count)
+        }
+        for (from, to) in [(latin, cyrillic), (cyrillic, latin)] {
+            let lost = missing(from, of: raw, in: edited)
+            guard lost.total >= 2, lost.missing * 2 > lost.total else { continue }
+            if missing(to, of: edited, in: raw).missing * 2 >= lost.missing { return true }
+        }
+        return false
+    }
+
+    /// "Write a function that…" must come back as that sentence, not as the function. An edit
+    /// keeps most of its words from the dictation; good edits in our checks never fell below 0.8.
+    static func answered(raw: String, edited: String, level: CleanupLevel) -> Bool {
+        // A line of program text: "name(…):", "name(…) {", a line ending in a brace or semicolon.
+        let code = #"(?m)\w\([^)\n]*\)\s*(:\s*$|\{|->|=>)|[{};]\s*$|^\s*(const|let|var)\s+\w+\s*="#
+        if edited.range(of: code, options: .regularExpression) != nil, raw.range(of: code, options: .regularExpression) == nil { return true }
+        let text = withoutMarkdown(edited)
+        let pattern = #"[\p{Latin}\p{Cyrillic}]{2,}"#
+        let before = words(pattern, in: raw), after = words(pattern, in: text)
+        guard before.count >= 4, after.count >= 4 else { return false }
+        let known = Set(before.map { $0.prefix(4) })
+        return Double(after.filter { known.contains($0.prefix(4)) }.count) < Double(after.count) * (level == .rewrite ? 0.35 : 0.6)
+    }
+
+    private static func words(_ pattern: String, in text: String) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let lower = text.lowercased()
+        return regex.matches(in: lower, range: NSRange(lower.startIndex..., in: lower)).compactMap { Range($0.range, in: lower).map { String(lower[$0]) } }
     }
 
     /// The text with Markdown layout removed: what a reader sees as words.

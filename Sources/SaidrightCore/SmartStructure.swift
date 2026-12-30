@@ -17,20 +17,51 @@ public enum SmartStructure {
         let lower = text.lowercased()
         let sequence = ["сначала", "потом", "затем", "во-первых", "во-вторых", "first", "second", "then", "next", "finally", "erstens", "zweitens", "dann", "首先", "然后", "其次"]
         if sequence.filter({ lower.contains($0) }).count >= 2 { return true }
-        // Three or more short parts separated by commas, semicolons or a final "and".
-        // Sentence ends count too, so "… Can you bring the numbers, the slides and the budget?" is seen.
-        let separators = CharacterSet(charactersIn: ",;、，；.?!。？！")
-        var parts = text.components(separatedBy: separators).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        if let last = parts.last {
-            for conjunction in [" и ", " and ", " und ", " а также ", " plus "] where last.lowercased().contains(conjunction) {
-                parts.removeLast()
-                parts += last.components(separatedBy: conjunction)
-                break
-            }
+        // Three short items in a row inside one sentence ("bring the numbers, the slides and the
+        // budget"; the first one may carry the introduction), or three short sentences in a row.
+        func isItem(_ part: String, _ limit: Int) -> Bool {
+            let words = part.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
+            guard let first = words.first, words.count <= limit else { return false }
+            // "Посмотри, пожалуйста, когда будет время" has three short parts but is no list.
+            return !dependentStarts.contains(first) && !(words.count <= 2 && words.allSatisfy(asides.contains))
         }
-        let short = parts.filter { $0.split(whereSeparator: \.isWhitespace).count <= 7 }
-        return parts.count >= 3 && short.count >= 3
+        func split(_ s: String, _ set: String) -> [String] {
+            s.components(separatedBy: CharacterSet(charactersIn: set)).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        }
+        var shortSentences = 0
+        for sentence in split(text, ".?!。？！\n") {
+            var parts = split(sentence, ",;、，；:")
+            if let last = parts.last {
+                for conjunction in [" и ", " and ", " und ", " а также ", " plus ", "和"] where last.lowercased().contains(conjunction) {
+                    parts.removeLast()
+                    parts += last.components(separatedBy: conjunction)
+                    break
+                }
+            }
+            var run = 0
+            for part in parts {
+                // A long part can only introduce the items that follow it.
+                run = isItem(part, 5) ? run + 1 : (isItem(part, 12) ? 1 : 0)
+                if run >= 3 { return true }
+            }
+            shortSentences = parts.count == 1 && isItem(sentence, 7) ? shortSentences + 1 : 0
+            if shortSentences >= 3 { return true }
+        }
+        return false
     }
+
+    /// Words that open a clause belonging to the one before it.
+    static let dependentStarts: Set<String> = [
+        "что", "чтобы", "когда", "если", "потому", "который", "которая", "которое", "которые", "которого", "которую", "где", "куда", "как", "хотя", "пока", "поэтому", "но", "а", "зато", "то", "так", "чем", "кто", "почему", "ведь",
+        "that", "which", "who", "when", "if", "because", "where", "while", "although", "but", "so", "as", "since", "whether", "though", "than",
+        "dass", "weil", "wenn", "ob", "der", "die", "das", "wo", "während", "obwohl", "aber", "damit", "denn", "als",
+    ]
+    /// Short insertions between commas.
+    static let asides: Set<String> = [
+        "пожалуйста", "кстати", "конечно", "может", "быть", "кажется", "например", "слушай", "привет", "спасибо", "да", "нет", "наверное", "короче", "ну", "вообще", "честно", "говоря", "по-моему", "возможно", "хорошо", "окей", "ок",
+        "please", "thanks", "thank", "you", "hi", "hello", "hey", "well", "actually", "honestly", "maybe", "however", "yes", "no", "okay", "ok", "of", "course",
+        "bitte", "danke", "hallo", "ja", "nein", "natürlich", "vielleicht", "also",
+    ]
 
     /// Word stems that ask for a table: "нужна таблица с тремя столбцами", "make a table with
     /// columns …", "eine Tabelle mit Spalten …", "做一个表格". Matched on lower-cased text.
@@ -38,9 +69,20 @@ public enum SmartStructure {
 
     /// The person asked for a table by voice.
     public static func requestsTable(_ text: String) -> Bool {
+        if isFurniture(text) { return false }
         let lower = text.lowercased()
         // "列" alone is too common in Chinese; it only counts next to "表".
         return tableWords.contains { $0 != "列" && lower.contains($0) } || (lower.contains("表") && lower.contains("列"))
+    }
+
+    /// "Book a table for Friday", "put it on the table": a table to sit at, not one with columns.
+    static func isFurniture(_ text: String) -> Bool {
+        func has(_ pattern: String) -> Bool { text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil }
+        guard !has(#"\b(?:columns?|rows?|cells?|compar\w+|spreadsheet|colonnes?|lignes?)\b"#) else { return false }
+        return has(#"\b(?:book\w*|reserv\w+|buy|bought|sell|sold|set|lay|clear|clean\w*|wip\w+|mov\w+|carry|fix|repair|assemble|on|under|at|off|around|near|behind|dining|dinner|coffee|kitchen|bedside|pool|wooden|round|free)\s+(?:(?:a|an|the|our|my|your|us|me|new|old|small|big|large|quiet|nice|that|this)\s+){0,3}tables?\b"#)
+            || has(#"\btables?\s+(?:tennis|reservation|legs?|cloth|lamp|manners|by the window|outside|(?:and|or)\s+(?:the\s+)?chairs?)\b"#)
+            || has(#"\btables?\s+for\s+(?:tonight|today|tomorrow|dinner|lunch|breakfast|brunch|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:one|two|three|four|five|six|seven|eight|\d+)(?:\s+(?:people|persons|guests|of us|at|on|tonight|tomorrow|please)\b|\s*(?:[.,!?]|$)))"#)
+            || has(#"\bréserv\w+\s+une\s+table\b|\b(?:à|la)\s+table\b"#)
     }
 
     // MARK: Request
@@ -367,14 +409,14 @@ public enum SmartStructure {
         s.lowercased().replacingOccurrences(of: "ё", with: "е").split { !$0.isLetter && !$0.isNumber }.map(String.init)
     }
 
-    private static func vocabulary(_ source: String) -> Set<String> { Set(words(source).map(stem)) }
+    static func vocabulary(_ source: String) -> Set<String> { Set(words(source).map(stem)) }
 
     /// Loose match so "Купить" in an item matches "купить" and "работу" matches "работа".
-    private static func stem(_ w: String) -> String { w.count > 5 ? String(w.prefix(w.count - 2)) : w }
+    static func stem(_ w: String) -> String { w.count > 5 ? String(w.prefix(w.count - 2)) : w }
 
     /// A word matches a known stem directly or through a shared beginning of at least five
     /// letters, so other case endings count ("критерий" / "критериям", "столбцы" / "столбцами").
-    private static func matches(_ word: String, _ known: Set<String>) -> Bool {
+    static func matches(_ word: String, _ known: Set<String>) -> Bool {
         let s = stem(word)
         if known.contains(s) { return true }
         guard word.count >= 6 else { return false }
@@ -382,8 +424,17 @@ public enum SmartStructure {
         return known.contains { $0.count >= 5 && $0.hasPrefix(prefix) }
     }
 
+    /// The same word in another form, judged by its beginning ("айфона" / "Айфон", "rechazar" /
+    /// "rechaza"): wider than `matches`, for text a model wrote in its own words.
+    static func similar(_ a: String, _ b: String) -> Bool {
+        if a == b || stem(a) == stem(b) { return true }
+        let shared = zip(a, b).prefix { $0 == $1 }.count
+        let longest = Double(max(a.count, b.count))
+        return shared >= 4 && Double(shared) >= longest * 0.6 || shared == 3 && longest <= 4
+    }
+
     /// At least 80 % of an item's words were dictated (connecting words may change slightly).
-    private static func reuses(_ string: String, _ known: Set<String>) -> Bool {
+    static func reuses(_ string: String, _ known: Set<String>) -> Bool {
         let list = words(string)
         guard !list.isEmpty else { return true }
         let hits = list.filter { matches($0, known) }.count

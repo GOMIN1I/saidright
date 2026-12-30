@@ -61,12 +61,25 @@ public enum LanguageCatalog {
         .init(id: "ar", nativeName: "العربية", whisperCode: "ar", appleLocale: "ar_SA", isRightToLeft: true, recognitionStatus: .experimental, learningStatus: .experimental),
         .init(id: "he", nativeName: "עברית", whisperCode: "he", appleLocale: "he_IL", isRightToLeft: true, recognitionStatus: .experimental, learningStatus: .experimental),
         .init(id: "hi", nativeName: "हिन्दी", whisperCode: "hi", appleLocale: "hi_IN", recognitionStatus: .experimental, learningStatus: .experimental),
+        .init(id: "nl", nativeName: "Nederlands", whisperCode: "nl", appleLocale: "nl_NL", recognitionStatus: .experimental, learningStatus: .experimental),
+        .init(id: "sv", nativeName: "Svenska", whisperCode: "sv", appleLocale: "sv_SE", recognitionStatus: .experimental, learningStatus: .experimental),
+        .init(id: "da", nativeName: "Dansk", whisperCode: "da", appleLocale: "da_DK", recognitionStatus: .experimental, learningStatus: .experimental),
+        .init(id: "nb", nativeName: "Norsk", whisperCode: "no", appleLocale: "nb_NO", recognitionStatus: .experimental, learningStatus: .experimental),
+        .init(id: "fi", nativeName: "Suomi", whisperCode: "fi", appleLocale: "fi_FI", recognitionStatus: .experimental, learningStatus: .experimental),
+        .init(id: "id", nativeName: "Bahasa Indonesia", whisperCode: "id", appleLocale: "id_ID", recognitionStatus: .experimental, learningStatus: .experimental),
+        .init(id: "ms", nativeName: "Bahasa Melayu", whisperCode: "ms", appleLocale: "ms_MY", recognitionStatus: .experimental, learningStatus: .experimental),
+        .init(id: "vi", nativeName: "Tiếng Việt", whisperCode: "vi", appleLocale: "vi_VN", recognitionStatus: .experimental, learningStatus: .experimental),
+        .init(id: "th", nativeName: "ไทย", whisperCode: "th", appleLocale: "th_TH", recognitionStatus: .experimental, learningStatus: .experimental),
+        .init(id: "zh-Hant", nativeName: "繁體中文", whisperCode: "zh", appleLocale: "zh_TW", recognitionStatus: .experimental, learningStatus: .experimental),
     ]
 
     public static func info(_ id: String) -> LanguageInfo? { all.first { $0.id == id } }
 
     /// Maps a Whisper language code back to the catalog id ("zh" → "zh-Hans").
     public static func fromWhisper(_ code: String) -> LanguageInfo? { all.first { $0.whisperCode == code } }
+
+    /// Two or three letters for tight places: "RU", "ZH".
+    public static func shortCode(_ id: String) -> String { String(id.split(separator: "-")[0]).uppercased() }
 
     /// English name used inside model instructions; models follow these more reliably than native names.
     public static func englishName(_ id: String) -> String {

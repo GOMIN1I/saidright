@@ -23,6 +23,10 @@ public struct ProviderSettings: Codable, Equatable, Sendable {
     /// Sends reasoning_effort "none" to compatible servers (Ollama and others honour it);
     /// thinking models otherwise spend the whole token budget before answering.
     public var compatibleNoReasoning: Bool = true
+    /// Edits with the model Saidright runs itself (LocalModelCatalog.editing). Takes the place of
+    /// `kind`, whose service and key stay saved. Not a ProviderKind, because 1.x reads this file
+    /// too and would drop all settings over a kind it does not know.
+    public var builtIn: Bool = false
     /// Hard switch: when true, no text provider request may leave the Mac.
     public var localOnly: Bool = false
 
@@ -32,7 +36,8 @@ public struct ProviderSettings: Codable, Equatable, Sendable {
     public init() {}
 
     public var model: String {
-        switch kind {
+        if builtIn { return LocalModelCatalog.editing.id }
+        return switch kind {
         case .groq: groqModel
         case .openAI: openAIModel
         case .compatible: compatibleModel
@@ -40,7 +45,7 @@ public struct ProviderSettings: Codable, Equatable, Sendable {
     }
 
     /// Cloud services need a key; a server on this Mac may run without one.
-    public var requiresCredential: Bool { kind != .compatible }
+    public var requiresCredential: Bool { !builtIn && kind != .compatible }
 
     /// Groq always answers without long thinking (fast, and gpt-oss then gets "low").
     var sendsNoReasoning: Bool { kind == .groq || compatibleNoReasoning }
@@ -56,15 +61,30 @@ public struct ProviderSettings: Codable, Equatable, Sendable {
     }
 
     public var endpointHost: String? {
-        switch kind {
+        if builtIn { return "127.0.0.1" }
+        return switch kind {
         case .openAI: "api.openai.com"
         case .groq: "api.groq.com"
         case .compatible: URL(string: compatibleBaseURL)?.host
         }
     }
 
+    /// Short name for sentences such as "The text goes to Groq".
+    public var displayName: String {
+        if builtIn { return LocalModelCatalog.editing.name }
+        return switch kind {
+        case .groq: "Groq"
+        case .openAI: "OpenAI"
+        case .compatible: isOnDevice ? model : endpointHost ?? model
+        }
+    }
+
+    /// Enough is filled in to send a request (the key is checked separately).
+    public var isConfigured: Bool { !model.isEmpty && endpointHost?.isEmpty == false }
+
     /// A compatible server on this Mac keeps text local.
     public var isOnDevice: Bool {
+        if builtIn { return true }
         guard kind == .compatible, let host = endpointHost else { return false }
         return host == "localhost" || host == "127.0.0.1" || host == "::1"
     }
@@ -117,6 +137,10 @@ public struct TextProvider: Sendable {
         self.transport = transport
     }
 
+    /// The model in the app answers one request after the other, so a second one at the same time
+    /// would only make the first wait.
+    var answersInParallel: Bool { !settings.builtIn }
+
     /// Plain-text completion (editor).
     public func complete(system: String, user: String, maxOutputTokens: Int = 2000) async throws -> String {
         try await run(system: system, user: user, schema: nil, maxOutputTokens: maxOutputTokens)
@@ -140,7 +164,9 @@ public struct TextProvider: Sendable {
     /// 0.15–0.2 s when the last request was a while ago). A HEAD without credentials: nothing is
     /// billed or sent. The shared session keeps the connection for the real request.
     public static func warmUp(_ settings: ProviderSettings, session: URLSession = .shared) async {
-        guard !settings.isOnDevice, !(settings.localOnly && !settings.isOnDevice) else { return }
+        if settings.builtIn { return } // the app loads its own model
+        if settings.isOnDevice { return await loadLocalModel(settings, session: session) }
+        guard !(settings.localOnly && !settings.isOnDevice) else { return }
         let base = switch settings.kind {
         case .openAI: "https://api.openai.com/v1/"
         case .groq: ProviderSettings.groqBaseURL
@@ -152,9 +178,32 @@ public struct TextProvider: Sendable {
         _ = try? await session.data(for: request)
     }
 
+    /// Ollama unloads a model after a few minutes, and loading it again took 4.8 s of the wait
+    /// after a dictation. A request without a prompt only loads the model, so it happens while the
+    /// person speaks. Other local servers do not know this address and answer with an error.
+    static func loadLocalModel(_ settings: ProviderSettings, session: URLSession) async {
+        guard let base = URL(string: settings.compatibleBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)), let url = URL(string: "/api/generate", relativeTo: base) else { return }
+        var request = URLRequest(url: url, timeoutInterval: 60)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["model": settings.model])
+        _ = try? await session.data(for: request)
+    }
+
     func run(system: String, user: String, schema: (String, [String: Any])?, maxOutputTokens: Int) async throws -> String {
         let model = settings.model.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !model.isEmpty, !model.contains(where: \.isWhitespace) else { throw ProviderError.invalidConfiguration("model") }
+        var schemaFormat: [String: Any]?
+        if let (name, schema) = schema { schemaFormat = ["type": "json_schema", "json_schema": ["name": name, "strict": true, "schema": schema]] }
+        if settings.builtIn {
+            let body = Self.builtInBody(system: system, user: user, maxOutputTokens: maxOutputTokens, format: schemaFormat)
+            var request = URLRequest(url: URL(string: "http://127.0.0.1/v1/chat/completions")!, timeoutInterval: timeout) // the app's transport knows the real port
+            request.httpMethod = "POST"
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            let (data, response) = try await send(request)
+            try Self.check(response, data: data, model: model)
+            return try Self.parseChat(data)
+        }
         let body: [String: Any]
         switch settings.kind {
         case .openAI:
@@ -180,15 +229,23 @@ public struct TextProvider: Sendable {
                 "temperature": 0.2,
             ]
             if settings.sendsNoReasoning { b["reasoning_effort"] = Self.lowestReasoningEffort(model) }
-            if let (name, schema) = schema {
-                b["response_format"] = ["type": "json_schema", "json_schema": ["name": name, "strict": true, "schema": schema]]
-            }
+            if let schemaFormat { b["response_format"] = schemaFormat }
             body = b
         }
         let request = try makeRequest(path: settings.kind == .openAI ? "responses" : "chat/completions", body: body)
         let (data, response) = try await send(request)
         try Self.check(response, data: data, model: model)
         return try settings.kind == .openAI ? Self.parseResponses(data) : Self.parseChat(data)
+    }
+
+    /// Also used to load the prompt ahead of time: the same beginning is only read once.
+    public static func builtInBody(system: String, user: String, maxOutputTokens: Int, format: [String: Any]? = nil) -> [String: Any] {
+        var body: [String: Any] = [
+            "messages": [["role": "system", "content": system], ["role": "user", "content": user]],
+            "max_tokens": maxOutputTokens, "temperature": 0, "chat_template_kwargs": ["enable_thinking": false],
+        ]
+        if let format { body["response_format"] = format }
+        return body
     }
 
     func makeRequest(path: String, body: [String: Any]?) throws -> URLRequest {

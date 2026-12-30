@@ -109,6 +109,10 @@ public struct HotkeySettings: Codable, Equatable, Sendable {
     public var tipKeyCode: UInt32 = 37
     public var tipModifiers: UInt32 = 0x1000 | 0x0800
     public var tipEnabled = true
+    /// Opens the translation card (default ⌃⌥T).
+    public var translateKeyCode: UInt32 = 17
+    public var translateModifiers: UInt32 = 0x1000 | 0x0800
+    public var translateEnabled = true
 
     public init() {}
 }
@@ -162,6 +166,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var provider = ProviderSettings()
     public var retention = RetentionPolicy()
     public var speech = SpeechSettings()
+    public var translation = TranslationSettings()
     /// CoreAudio device UID; nil = system default input.
     public var inputDeviceUID: String? = nil
     /// Require transcript confirmation before feedback counts towards personal topics.

@@ -156,7 +156,7 @@ struct CapsuleStage: View {
     var body: some View {
         let dark = theme == .dark || (theme == .system && scheme == .dark)
         ZStack(alignment: .bottom) {
-            LinearGradient(colors: dark ? [Color(hex: 0x1B2338), Color(hex: 0x3A3550)] : [Color(hex: 0xD9E4F2), Color(hex: 0xF3E9DA)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Color(hex: dark ? 0x1D2547 : 0xDDE4F6)
             // A stand-in text field, so the capsule is judged against something you type into.
             VStack(alignment: .leading, spacing: 6) {
                 RoundedRectangle(cornerRadius: 3).fill(.primary.opacity(0.12)).frame(width: 180, height: 7)
@@ -191,7 +191,7 @@ struct PaletteChooser: View {
                     }
                     .padding(.horizontal, 6).padding(.vertical, 5)
                     .background(Capsule().fill(Color(white: 0.08)))
-                    .overlay(Capsule().stroke(Color.accentColor, lineWidth: selection == palette ? 2 : 0).padding(-2))
+                    .overlay(Capsule().stroke(DS.Brand.accent, lineWidth: selection == palette ? 2 : 0).padding(-2))
                 }
                 .buttonStyle(.plain)
                 .help(tr("palette.\(palette.rawValue)"))
@@ -213,7 +213,7 @@ struct IconChoice: View {
             VStack(spacing: 6) {
                 AppIconArt(variant: variant).frame(width: 72, height: 72)
                     .padding(4)
-                    .background(RoundedRectangle(cornerRadius: 16).stroke(Color.accentColor, lineWidth: selected ? 2 : 0))
+                    .background(RoundedRectangle(cornerRadius: 16).stroke(DS.Brand.accent, lineWidth: selected ? 2 : 0))
                 Text(tr("icon.\(variant.rawValue)")).font(DS.Font.caption)
             }
         }
@@ -270,7 +270,7 @@ private struct TintSwatch: View {
 
     private func half(dark: Bool) -> some View {
         let brand = tint == .saidright
-        let canvas = brand ? Color(hex: dark ? 0x0E1430 : 0xF2F4FB) : Color(white: dark ? 0.16 : 0.93)
+        let canvas = brand ? Color(hex: dark ? 0x0C1128 : 0xF2F4FB) : Color(white: dark ? 0.16 : 0.93)
         let card = brand ? Color(hex: dark ? 0x171F40 : 0xFFFFFF) : Color(white: dark ? 0.22 : 1)
         let accent = brand ? Color(hex: dark ? 0x5E7DFF : 0x3D6BFF) : Color(hex: 0x4F9DFF)
         return ZStack(alignment: .bottomLeading) {

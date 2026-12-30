@@ -143,6 +143,30 @@ import Testing
     }
 }
 
+@Suite struct BuiltInEditor {
+    @Test func takesTheServicesPlaceWithoutChangingIt() async throws {
+        var settings = AppSettings()
+        settings.provider.kind = .groq
+        settings.provider.builtIn = true
+        settings.provider.localOnly = true
+        settings = AppSettings.decode(try JSONEncoder().encode(settings))
+        #expect(settings.provider.kind == .groq && settings.provider.builtIn)
+        #expect(settings.provider.isOnDevice && !settings.provider.requiresCredential && settings.provider.isConfigured)
+
+        let transport = MockTransport(json: ["choices": [["message": ["content": "Fixed."], "finish_reason": "stop"]]])
+        let provider = TextProvider(settings: settings.provider, credential: nil, transport: transport)
+        #expect(try await provider.complete(system: "s", user: "u") == "Fixed.")
+        let request = try #require(transport.requests.first)
+        #expect(request.url?.host == "127.0.0.1")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+    }
+
+    @Test func olderSettingsKeepTheirService() {
+        let old = AppSettings.decode(Data(#"{"provider":{"kind":"openAI","openAIModel":"x"}}"#.utf8))
+        #expect(!old.provider.builtIn && old.provider.kind == .openAI && old.provider.model == "x")
+    }
+}
+
 @Suite struct Legacy {
     @Test func govoriLibraryImports() throws {
         let sessionID = UUID()

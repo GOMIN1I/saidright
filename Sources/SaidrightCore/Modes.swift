@@ -41,6 +41,9 @@ public enum Tone: String, Codable, CaseIterable, Sendable {
 }
 
 public enum RecognizerChoice: String, Codable, CaseIterable, Sendable {
+    /// The engine inside the app; the model follows from the mode's languages
+    /// (ModelCatalog.nativeModel).
+    case native
     /// Local Whisper large-v3-turbo through MLX (Apple Silicon).
     case whisper
     /// Apple's on-device dictation model (macOS 26+), one language per mode.
@@ -48,13 +51,14 @@ public enum RecognizerChoice: String, Codable, CaseIterable, Sendable {
     /// NVIDIA Parakeet TDT 0.6B v3 through MLX: much faster, 25 European languages, best with
     /// one language per recording (see ModelCatalog.parakeetFit).
     case parakeet
-    /// Parakeet when installed and the mode has exactly one language it supports; otherwise
-    /// Whisper. Mixed-language modes therefore always use Whisper.
+    /// The native engine when the model for the mode's languages is installed. Otherwise Parakeet
+    /// for a single language it supports, and Whisper for everything else.
     case auto
 
     /// The engine `auto` resolves to, given what is installed.
-    public func resolved(spokenLanguages: [String], parakeetInstalled: Bool) -> RecognizerChoice {
+    public func resolved(spokenLanguages: [String], parakeetInstalled: Bool, nativeInstalled: Set<String> = []) -> RecognizerChoice {
         guard self == .auto else { return self }
+        if nativeInstalled.contains(ModelCatalog.nativeModel(spokenLanguages: spokenLanguages).id) { return .native }
         return parakeetInstalled && ModelCatalog.parakeetFit(spokenLanguages: spokenLanguages) == .good ? .parakeet : .whisper
     }
 }

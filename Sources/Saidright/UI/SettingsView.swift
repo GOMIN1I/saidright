@@ -4,12 +4,13 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case general, modes, shortcuts, recognition, text, learning, appearance, privacy, advanced
+    case general, modes, translation, shortcuts, recognition, text, learning, appearance, privacy, advanced
     var id: String { rawValue }
     var symbol: String {
         switch self {
         case .general: "gearshape"
         case .modes: "square.stack"
+        case .translation: "character.bubble"
         case .shortcuts: "keyboard"
         case .recognition: "waveform"
         case .text: "wand.and.rays"
@@ -137,6 +138,7 @@ struct SettingsView: View {
         switch current {
         case .general: GeneralSettings()
         case .modes: ModesSettings()
+        case .translation: TranslationSettingsView()
         case .shortcuts: ShortcutSettings()
         case .recognition: RecognitionSettings()
         case .text: TextSettings()

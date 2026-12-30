@@ -22,6 +22,8 @@ struct ResultView: View {
                         model.confirmTranscript(draft)
                         editingTranscript = false
                     })
+                } else if let pair = r.translation, r.output != r.raw {
+                    TranslationPages(said: r.raw, written: r.output, pair: pair)
                 } else if showComparison, r.edited != nil || r.output != r.raw {
                     ComparisonView(original: r.raw, edited: r.output)
                 } else {
@@ -48,14 +50,17 @@ struct ResultView: View {
     }
 
     @ViewBuilder private func actions(_ r: SessionResult) -> some View {
-        HStack(spacing: DS.Space.s) {
-            Button { model.copyResult() } label: { Label(tr("result.copy"), systemImage: "doc.on.doc") }
-            if let destination = r.destination, !(r.outcome?.isInsertion ?? false) {
-                Button { model.insertAgain() } label: { Label(tr("result.insertInto", Self.shortName(destination.appName)), systemImage: "text.insert") }
-            }
-            if r.edited != nil {
-                Button { withAnimation(DS.Motion.quick) { showComparison.toggle() } } label: {
-                    Label(showComparison ? tr("result.hideChanges") : tr("result.showChanges"), systemImage: "arrow.left.arrow.right")
+        HStack(alignment: .top, spacing: DS.Space.s) {
+            // Long app names or languages take a second line instead of pushing the window's content out.
+            WrapLayout(spacing: DS.Space.s) {
+                Button { model.copyResult() } label: { Label(tr("result.copy"), systemImage: "doc.on.doc") }
+                if let destination = r.destination, !(r.outcome?.isInsertion ?? false) {
+                    Button { model.insertAgain() } label: { Label(tr("result.insertInto", Self.shortName(destination.appName)), systemImage: "text.insert") }
+                }
+                if r.edited != nil, r.translation == nil {
+                    Button { withAnimation(DS.Motion.quick) { showComparison.toggle() } } label: {
+                        Label(showComparison ? tr("result.hideChanges") : tr("result.showChanges"), systemImage: "arrow.left.arrow.right")
+                    }
                 }
             }
             Spacer(minLength: 0)
@@ -179,5 +184,33 @@ extension ResultView {
     /// App names can be long ("UserNotificationCenter"); the buttons keep the window's width.
     static func shortName(_ name: String) -> String {
         name.count > 18 ? String(name.prefix(17)) + "…" : name
+    }
+}
+
+/// A finished translation: what was said, small, over what was written.
+struct TranslationPages: View {
+    var said: String
+    var written: String
+    var pair: TranslationPair
+    var lineLimit: Int? = 6
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Space.m) {
+            VStack(alignment: .leading, spacing: 3) {
+                label(tr("pages.said"), pair.from)
+                Text(said).font(DS.Font.body).foregroundStyle(DS.Palette.secondaryText)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                label(tr("pages.written"), pair.to)
+                Text(written).font(.system(size: 16, weight: .medium))
+            }
+        }
+        .lineLimit(lineLimit)
+        .textSelection(.enabled)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func label(_ title: String, _ language: String) -> some View {
+        Text("\(title) · \(LanguageCatalog.info(language)?.nativeName ?? language)").font(DS.Font.sectionTitle).foregroundStyle(DS.Palette.secondaryText)
     }
 }

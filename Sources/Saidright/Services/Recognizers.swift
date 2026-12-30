@@ -86,6 +86,17 @@ struct ParakeetInstallation: Equatable {
     var asWorkerInstallation: WhisperInstallation { WhisperInstallation(python: python, modelDir: modelDir, isLegacy: false) }
 }
 
+/// Models of the engine inside the app: one checked file each.
+enum NativeInstallation {
+    static func file(_ model: SpeechModel) -> URL { Paths.models.appendingPathComponent(model.folder ?? model.id).appendingPathComponent(model.file ?? "model.gguf") }
+    /// The file only gets its final name after its checksum was right.
+    static func installed(_ model: SpeechModel) -> URL? {
+        let url = file(model)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+    static var installedIDs: Set<String> { Set(ModelCatalog.native.filter { installed($0) != nil }.map(\.id)) }
+}
+
 /// Resident MLX recogniser process (Whisper or Parakeet) speaking `WorkerProtocol`.
 final class WhisperEngine: @unchecked Sendable {
     typealias Progress = @Sendable (String, Double?) -> Void

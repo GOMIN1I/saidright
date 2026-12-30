@@ -1,8 +1,10 @@
 # Roadmap
 
-Ordered by value to everyday use. Items move only when verified. Status as of 0.7.0 candidate (2026-10-17).
+Ordered by value to everyday use. Items move only when verified. Status as of the 2.0 branch (2026-12-29).
 
 ## Next (needs a person or an account)
+- Measure 2.0 on an M1 and on a Mac with 8 GB; both are promised as the target and neither has been measured.
+- Live test of 2.0 with a real voice, including changing the languages while speaking.
 - Upload the social preview image (Settings → General → Social preview) and enable the `main` ruleset (docs/GITHUB.md).
 - Clean-install check on a separate macOS user (the isolated-folder install already passes).
 - Natural-speech evaluation with consented recordings (owner + volunteers), AirPods/Bluetooth, noisy rooms; extend `scripts/compare-asr.py` results with sample counts.
@@ -11,13 +13,13 @@ Ordered by value to everyday use. Items move only when verified. Status as of 0.
 - macOS 14/15 smoke test (the package declares macOS 14).
 
 ## Next (engineering)
-- Smart formatting: optional rich-text paste for apps that do not render Markdown (Notes, Mail, Pages), and measure it with the default cloud model.
 - Parakeet vocabulary hints are not supported by the model; consider light post-processing for personal terms.
 - Single English words inside Russian sentences are occasionally misheard (“Slack” → “слог”, “README” → “Redmi”); language-gated Parakeet makes this worse (measured), so improvements must stay inside Whisper (vocabulary hints, post-correction).
 - Number normalisation beyond RU/EN/DE (ordinal numbers, times like “quarter past”).
-- Evaluate Qwen3-ASR 0.6B (MLX, 52 languages) against Whisper turbo on RU+EN mixed speech; it may halve the short-phrase wait (needs a ~1.3 GB download).
 - Streaming partial results in the capsule for long dictations (the recognised-ahead text is already available).
-- WhisperKit (Core ML) engine to remove the Python runtime; compare with MLX on the same set.
+- Plain English is still better with Whisper large-v3-turbo (5.3 against 6.8 % word errors); close the gap.
+- Offer a larger translation model on Macs with more memory.
+- Tables with the model on the Mac.
 - Sparkle or GitHub-Releases update check.
 - Run the GitHub workflows once and add the green checks to the ruleset (docs/GITHUB.md).
 

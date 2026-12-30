@@ -44,4 +44,26 @@ import Testing
         #expect(RecognizerChoice.auto.resolved(spokenLanguages: ["en"], parakeetInstalled: false) == .whisper)
         #expect(RecognizerChoice.whisper.resolved(spokenLanguages: ["en"], parakeetInstalled: true) == .whisper)
     }
+
+    @Test func nativeModelFollowsTheLanguages() {
+        #expect(ModelCatalog.nativeModel(spokenLanguages: ["ru", "en"]).id == ModelCatalog.gigaam.id)
+        #expect(ModelCatalog.nativeModel(spokenLanguages: ["uk"]).id == ModelCatalog.whisperNative.id)
+        #expect(ModelCatalog.nativeModel(spokenLanguages: ["ru", "uk"]).id == ModelCatalog.whisperNative.id)
+        #expect(ModelCatalog.nativeModel(spokenLanguages: []).id == ModelCatalog.whisperNative.id)
+    }
+
+    @Test func autoPrefersTheNativeEngineOnceItsModelIsThere() {
+        let gigaam: Set = [ModelCatalog.gigaam.id]
+        #expect(RecognizerChoice.auto.resolved(spokenLanguages: ["ru", "en"], parakeetInstalled: true, nativeInstalled: gigaam) == .native)
+        #expect(RecognizerChoice.auto.resolved(spokenLanguages: ["uk"], parakeetInstalled: false, nativeInstalled: gigaam) == .whisper)
+        #expect(RecognizerChoice.parakeet.resolved(spokenLanguages: ["ru"], parakeetInstalled: true, nativeInstalled: gigaam) == .parakeet)
+    }
+
+    @Test func nativeModelsArePinnedAndChecked() {
+        #expect(ModelCatalog.native.count == 2)
+        for m in ModelCatalog.native {
+            #expect(m.revision?.count == 40 && m.sha256?.count == 64 && m.file?.hasSuffix(".gguf") == true)
+            #expect((m.languages ?? []).allSatisfy { LanguageCatalog.info($0) != nil })
+        }
+    }
 }

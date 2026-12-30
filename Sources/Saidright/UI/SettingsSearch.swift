@@ -43,6 +43,10 @@ enum SettingsIndex {
             e(.modes, tr("modes.learningLanguage")),
             e(.modes, tr("modes.output"), tr("output.insert.detail"), syn: "syn.output"),
 
+            e(.translation, tr("translate.pair"), tr("translate.pairFooter"), syn: "syn.translate"),
+            e(.translation, tr("translate.engine"), tr("translate.engineFooter"), syn: "syn.translate"),
+            e(.translation, tr("shortcut.translateOpen"), tr("shortcut.translateDetail"), syn: "syn.translate"),
+
             e(.shortcuts, tr("shortcut.singleKey"), tr("shortcut.singleKeyDetail"), syn: "syn.hotkey"),
             e(.shortcuts, tr("shortcut.combo"), tr("shortcut.comboDetail"), syn: "syn.hotkey"),
             e(.shortcuts, tr("shortcut.behavior"), tr("shortcut.holdDetail"), syn: "syn.hold"),
@@ -134,7 +138,7 @@ struct SettingAnchor: ViewModifier {
             .id(anchor)
             .background {
                 RoundedRectangle(cornerRadius: DS.Radius.small)
-                    .fill(Color.accentColor.opacity(on ? 0.16 : 0))
+                    .fill(DS.Brand.accent.opacity(on ? 0.16 : 0))
                     .padding(-6)
             }
             .animation(.easeOut(duration: 0.35), value: on)

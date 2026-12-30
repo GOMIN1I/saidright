@@ -41,7 +41,7 @@ enum ShortcutFormatter {
 
 /// Click, then press a combination. Requires at least one of ⌃ ⌥ ⌘ so ordinary typing is never captured.
 struct ShortcutRecorder: View {
-    enum Target: Equatable { case dictation, switchMode, lastTip }
+    enum Target: Equatable { case dictation, switchMode, lastTip, translate }
     var target: Target
     var code: UInt32
     var modifiers: UInt32

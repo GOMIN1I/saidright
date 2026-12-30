@@ -15,7 +15,14 @@ public final class Localizer: @unchecked Sendable {
     public init() {}
 
     public var language: UILanguage { lock.withLock { current } }
-    public var locale: Locale { Locale(identifier: language.rawValue) }
+    public var locale: Locale { Self.locale(for: language, system: .current) }
+
+    /// Dates, numbers and sizes in the interface's language. When it is also the system's
+    /// language, the person's region (24-hour clock, date order) is kept.
+    static func locale(for language: UILanguage, system: Locale) -> Locale {
+        let own = Locale(identifier: language.rawValue)
+        return system.language.languageCode == own.language.languageCode ? system : own
+    }
 
     public func load(directory: URL) {
         var loaded: [String: [String: String]] = [:]

@@ -6,10 +6,17 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 Saidright does not include third-party model weights. When a person chooses a recogniser or a
 text model inside the app, it is downloaded from its publisher:
 
+- GigaAM Multilingual v2 — © Salute Developers, MIT License. GGUF: egorsok/gigaam-multilingual-v2-ruen-e2e-rnnt-gguf.
+- OpenAI Whisper large-v3-turbo as GGUF — © OpenAI, MIT License. GGUF: handy-computer/whisper-large-v3-turbo-gguf.
 - NVIDIA Parakeet TDT 0.6B v3 — © NVIDIA Corporation, licensed under CC BY 4.0
   (https://creativecommons.org/licenses/by/4.0/). MLX conversion: mlx-community/parakeet-tdt-0.6b-v3.
 - OpenAI Whisper large-v3-turbo and small — © OpenAI, MIT License. MLX conversions: mlx-community.
-- Optional text models through Ollama (e.g. Google Gemma, Alibaba Qwen) are governed by their own terms.
+- Hy-MT3 1.8B — © Tencent, Apache License 2.0. GGUF: tencent/Hy-MT3-1.8B-GGUF.
+- Gemma 4 E2B — © Google LLC, Apache License 2.0. GGUF: unsloth/gemma-4-E2B-it-qat-GGUF.
+
+The app contains transcribe.cpp (MIT, see Vendor/TranscribeCpp/LICENSE) with ggml (MIT),
+llama.cpp (MIT, © The ggml authors) as the separate program saidright-text, and the
+Silero voice activity detector (MIT, Silero Team; Resources/silero-vad.bin).
 
 Runtime components installed on request with pinned hashes include MLX (MIT, Apple Inc.),
 mlx-whisper (MIT), parakeet-mlx (Apache-2.0), NumPy, SciPy, Numba, librosa, soundfile

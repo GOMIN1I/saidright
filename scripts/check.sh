@@ -10,6 +10,9 @@ cd "$ROOT"
 
 step() { print -P "%B==> $1%b" }
 
+step "Speech engine"
+scripts/build-engine.sh
+
 step "Unit tests"
 swift test
 

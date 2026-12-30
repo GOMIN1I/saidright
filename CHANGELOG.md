@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.0 — 2026-12-30
+
+- **A new speech engine inside the app.** No Python: one 0.47 GB model, about 0.7 GB of memory instead of about 1.9 GB, and text about 0.1 s after you stop. Accuracy is on Whisper's level for Russian, German and mixed Russian and English; Whisper stays slightly better at plain English.
+- **Other languages** (Ukrainian, Chinese, Japanese and more) use a compact Whisper in the same engine that stays silent when you do.
+- **Light edits are instant.** Hesitation sounds and accidental repetitions go by fixed rules, without a language model.
+- **Edits you can trust.** The light level never changes your words; edits that translate mixed speech or answer the dictation instead of editing it are refused and your transcript stays.
+- **Speak one language, write another.** ⌃⌥T opens a card with two languages: speak, press again, and the translation is at your cursor. The last pair is remembered and can be swapped or changed while you speak.
+- **Translation in the style you need.** The card now has four: as said, casual, business (ready for a client or a company) and prompt (a clear task for an AI, with your conditions as a list). One click, also while you speak; the choice is remembered. Gemma 4 writes them on your Mac, about 0.5–2 s for a short dictation on an M4 Pro. If an answer loses a number or a link, you get the plain translation and a note.
+- **Lists and tables that work every time.** What you ask for by voice (“make a table with the columns…”, “first… second…”, “new paragraph”) is now read by fixed rules instead of a language model: at once, the same way every time, without a cloud service, and in translations too. Plain errands (“buy milk, call Anna and finish the edit”) and steps (“first… then… finally…”) follow rules too. “Book a table for Friday” no longer turns into a table. Only a table described in very free words is passed to a model, and its answer is checked.
+- **Translation on your Mac.** Hy-MT3 (1.35 GB, downloaded on request) or the languages built into macOS. A text service is only asked when neither knows the pair, and the card says so.
+- **Editing and tips on your Mac, without Ollama.** Gemma 4 E2B (2.6 GB, on request) corrects a phrase in 0.2–0.4 s on an M4 Pro. A server you set up yourself, Ollama included, keeps working.
+- **Downloads continue where they stopped**, also after quitting the app.
+- **Living silk instead of gradients.** The main window and the introduction are dark folds of silk in Saidright's indigo that catch thin lines of light and lift with your voice. The capsule and the icon are the ones you know. It stands still with Reduce Motion.
+
 ## 1.2.0 — 2026-10-18
 
 - **Instant insert** (Text & AI, off by default). The recognised text appears the moment you stop; the edited version replaces it a moment later — only if nothing was typed or clicked in between and the text is still where it was put. The replacement goes to that app alone.

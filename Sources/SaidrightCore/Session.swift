@@ -74,13 +74,16 @@ public struct SessionSnapshot: Sendable {
     public let trigger: SessionTrigger
     public let destination: DestinationInfo?
     public let startedAt: Date
+    /// Set when the text is to be written in another language than the spoken one.
+    public let translation: TranslationPair?
 
-    public init(id: UUID = UUID(), mode: Mode, trigger: SessionTrigger, destination: DestinationInfo?, startedAt: Date = Date()) {
+    public init(id: UUID = UUID(), mode: Mode, trigger: SessionTrigger, destination: DestinationInfo?, startedAt: Date = Date(), translation: TranslationPair? = nil) {
         self.id = id
         self.mode = mode
         self.trigger = trigger
         self.destination = destination
         self.startedAt = startedAt
+        self.translation = translation
     }
 }
 
@@ -126,6 +129,14 @@ public struct SessionMachine: Sendable {
     public init() {}
 
     public var isBusy: Bool { phase?.isBusy ?? false }
+
+    /// Changes the languages of a translation that is still being spoken. The session, its
+    /// destination and its id stay the same.
+    public mutating func retarget(mode: Mode, translation: TranslationPair) -> Bool {
+        guard let now = current, now.translation != nil, phase == .starting || phase == .recording else { return false }
+        current = SessionSnapshot(id: now.id, mode: mode, trigger: now.trigger, destination: now.destination, startedAt: now.startedAt, translation: translation)
+        return true
+    }
 
     /// Begins a new session. Fails while another session is still active.
     public mutating func begin(_ snapshot: SessionSnapshot) -> Bool {

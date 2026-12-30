@@ -1,4 +1,4 @@
-// Renders assets/brand/social-preview.png (1280×640), the image GitHub shows when the
+// Renders assets/brand/social-preview.png (1280×640; on a Retina screen run sips -Z 1280 on it), the image GitHub shows when the
 // repository link is shared. Upload it once: Settings → General → Social preview.
 //
 //   swift scripts/make-social-preview.swift
@@ -9,14 +9,16 @@ let size = NSSize(width: 1280, height: 640)
 let image = NSImage(size: size)
 image.lockFocus()
 
-// Background: the product page's night-blue gradient with a warm glow behind the tip.
-NSGradient(colors: [NSColor(srgbRed: 0.15, green: 0.20, blue: 0.43, alpha: 1), NSColor(srgbRed: 0.05, green: 0.07, blue: 0.14, alpha: 1)])!
-    .draw(in: NSRect(origin: .zero, size: size), angle: -30)
-NSGradient(colors: [NSColor(srgbRed: 1, green: 0.35, blue: 0.31, alpha: 0.30), .clear])!
-    .draw(fromCenter: NSPoint(x: 1000, y: 300), radius: 0, toCenter: NSPoint(x: 1000, y: 300), radius: 360, options: [])
+// Background: the app's silk (assets/brand/silk.jpg, rendered in Blender), darker behind the words.
+if let silk = NSImage(contentsOf: root.appendingPathComponent("assets/brand/silk.jpg")) {
+    let height = size.width * silk.size.height / silk.size.width
+    silk.draw(in: NSRect(x: 0, y: (size.height - height) / 2, width: size.width, height: height))
+}
+NSGradient(colors: [NSColor(srgbRed: 0.04, green: 0.06, blue: 0.15, alpha: 0.78), NSColor(srgbRed: 0.04, green: 0.06, blue: 0.15, alpha: 0.05)])!
+    .draw(in: NSRect(origin: .zero, size: size), angle: 0)
 
 if let icon = NSImage(contentsOf: root.appendingPathComponent("assets/brand/app-icon-1024.png")) {
-    icon.draw(in: NSRect(x: 72, y: 418, width: 150, height: 150))
+    icon.draw(in: NSRect(x: 66, y: 462, width: 120, height: 120))
 }
 func draw(_ text: String, x: CGFloat, y: CGFloat, width: CGFloat, size: CGFloat, weight: NSFont.Weight, color: NSColor) {
     let style = NSMutableParagraphStyle()
@@ -26,14 +28,13 @@ func draw(_ text: String, x: CGFloat, y: CGFloat, width: CGFloat, size: CGFloat,
     let height = ceil(string.boundingRect(with: NSSize(width: width, height: 1000), options: [.usesLineFragmentOrigin]).height)
     string.draw(with: NSRect(x: x, y: y, width: width, height: height), options: [.usesLineFragmentOrigin])
 }
-draw("Saidright", x: 80, y: 308, width: 640, size: 84, weight: .bold, color: .white)
-draw("Dictation that teaches you\nthe language you speak", x: 80, y: 168, width: 660, size: 44, weight: .semibold, color: NSColor(white: 1, alpha: 0.92))
-draw("Free · open source · runs on your Mac", x: 80, y: 104, width: 660, size: 26, weight: .regular, color: NSColor(white: 1, alpha: 0.62))
+draw("Speak your\nlanguage.\nWrite theirs.", x: 72, y: 150, width: 640, size: 76, weight: .bold, color: .white)
+draw("Saidright · free dictation and translation for Mac", x: 76, y: 84, width: 680, size: 25, weight: .medium, color: NSColor(white: 1, alpha: 0.8))
 
-if let tip = NSImage(contentsOf: root.appendingPathComponent("docs/screenshots/readme-tip.png")) {
-    let width: CGFloat = 470
+if let tip = NSImage(contentsOf: root.appendingPathComponent("docs/screenshots/readme-card.png")) {
+    let width: CGFloat = 590
     let height = width * tip.size.height / tip.size.width
-    tip.draw(in: NSRect(x: 760, y: (640 - height) / 2, width: width, height: height))
+    tip.draw(in: NSRect(x: 660, y: (640 - height) / 2, width: width, height: height))
 }
 image.unlockFocus()
 

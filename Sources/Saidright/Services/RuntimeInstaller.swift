@@ -166,6 +166,68 @@ import SaidrightCore
         }
     }
 
+    /// A model for the engine inside the app: one file, no Python.
+    func installNative(_ entry: SpeechModel, model: AppModel) {
+        guard !isRunning, let repo = entry.repo, let revision = entry.revision, let file = entry.file, let sha256 = entry.sha256 else { return }
+        target = entry.id
+        task = Task {
+            do {
+                stage = .checkingSpace
+                let needed = entry.downloadBytes + 300_000_000
+                if Self.freeSpace() < needed { throw InstallError.space(needed) }
+                stage = .downloadingModel(nil)
+                let url = URL(string: "https://huggingface.co/\(repo)/resolve/\(revision)/\(file)")!
+                try await ModelDownload.fetch(url, size: entry.downloadBytes, sha256: sha256, to: NativeInstallation.file(entry)) { fraction in
+                    Task { @MainActor in if case .downloadingModel = self.stage { self.stage = .downloadingModel(fraction) } }
+                } verifying: {
+                    Task { @MainActor in if self.isRunning { self.stage = .verifying } }
+                }
+                stage = .done
+                model.useNativeEngine(for: entry)
+            } catch is CancellationError {
+                stage = .cancelled
+            } catch {
+                stage = .failed(Self.describe(error))
+                Log.error("native model install failed: \(error)")
+            }
+        }
+    }
+
+    /// A language model for the helper inside the app.
+    func installLocal(_ entry: LocalModel, then finish: @escaping @MainActor () -> Void = {}) {
+        guard !isRunning else { return }
+        target = entry.id
+        task = Task {
+            do {
+                stage = .checkingSpace
+                let needed = entry.downloadBytes + 300_000_000
+                if Self.freeSpace() < needed { throw InstallError.space(needed) }
+                stage = .downloadingModel(nil)
+                try await ModelDownload.fetch(entry.url, size: entry.downloadBytes, sha256: entry.sha256, to: LocalModelServer.file(entry)) { fraction in
+                    Task { @MainActor in if case .downloadingModel = self.stage { self.stage = .downloadingModel(fraction) } }
+                } verifying: {
+                    Task { @MainActor in if self.isRunning { self.stage = .verifying } }
+                }
+                stage = .done
+                finish()
+            } catch is CancellationError {
+                stage = .cancelled
+            } catch {
+                stage = .failed(Self.describe(error))
+                Log.error("local model install failed: \(error)")
+            }
+        }
+    }
+
+    static func removeLocal(_ entry: LocalModel) {
+        try? FileManager.default.removeItem(at: LocalModelServer.file(entry).deletingLastPathComponent())
+    }
+
+    static func removeNative(_ entry: SpeechModel) {
+        guard entry.engine == .native, entry.folder != nil else { return }
+        try? FileManager.default.removeItem(at: NativeInstallation.file(entry).deletingLastPathComponent())
+    }
+
     static func removeParakeet() {
         for url in [Paths.parakeetRuntime, ParakeetInstallation.modelDir] { try? FileManager.default.removeItem(at: url) }
     }
@@ -180,9 +242,9 @@ import SaidrightCore
 
     static func describe(_ error: Error) -> String {
         switch error {
-        case InstallError.space(let bytes): return tr("install.error.space", ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
-        case InstallError.download: return tr("install.error.download")
-        case InstallError.checksum: return tr("install.error.checksum")
+        case InstallError.space(let bytes): return tr("install.error.space", fileSize(bytes))
+        case InstallError.download, ModelDownload.Failure.network: return tr("install.error.download")
+        case InstallError.checksum, ModelDownload.Failure.checksum: return tr("install.error.checksum")
         case InstallError.step(let s): return tr("install.error.step", s)
         case let e as RecognizerError: return AppModel.message(for: e)
         default: return tr("install.error.generic")

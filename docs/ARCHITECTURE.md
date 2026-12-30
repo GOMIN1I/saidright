@@ -11,12 +11,13 @@
 │   ├─ HotkeyService   CGEventTap (bare modifier) + Carbon (dictation, mode, tip)│
 │   ├─ Permissions     mic / input monitoring / accessibility, polled           │
 │   ├─ AudioRecorder   AVAudioEngine → 16 kHz mono WAV, level, voiced time      │
-│   ├─ WhisperEngine ×2 resident Python workers (Whisper, Parakeet), JSON lines ┼──► Resources/recognizer.py
+│   ├─ WhisperEngine ×2 older Python workers, only if already installed ────────┼──► Resources/recognizer.py
 │   │                  separate environments: Runtime/ and Runtime-Parakeet/    │     (MLX Whisper | parakeet-mlx)
 │   ├─ AppleDictation  SpeechAnalyzer + DictationTranscriber (macOS 26+)        │
 │   ├─ TextDelivery    focused-field capture, paste, AX verification            │
-│   ├─ RuntimeInstaller pinned uv + hashed locks + model download/verify        │
-│   ├─ OllamaService   local text models (detect, list, pull with progress)     │
+│   ├─ RuntimeInstaller resumable model downloads, SHA-256 checked (one each)   │
+│   ├─ NativeEngine    GigaAM / compact Whisper in the app (transcribe.cpp)     │
+│   ├─ LocalModelServer Hy-MT3 and Gemma 4 in Contents/Helpers/saidright-text ──┼──► 127.0.0.1, random port and key
 │   └─ SpeechService   AVSpeechSynthesizer per language; Sound cues             │
 │                                                                                │
 │ SaidrightCore (platform-neutral, unit tested)                                    │
@@ -56,6 +57,8 @@ any non-terminal → cancelled | failed
 
 ## Recognition
 
+The native engine comes first; see [RECOGNITION.md](RECOGNITION.md). The rest of this section describes the older Python worker.
+
 `recognizer.py` speaks a versioned JSON-lines protocol (`WorkerProtocol` in Core): `ping`, `prepare` (download with progress → SHA-256 verify → load → warm-up), `transcribe` (`languages`, optional vocabulary `prompt`).
 
 - Energy VAD with adaptive noise floor and hysteresis; regions shorter than 1.2 s are merged (language ID needs context); regions over 28 s are split at the quietest frame.
@@ -71,6 +74,17 @@ any non-terminal → cancelled | failed
 Language feedback uses a strict JSON schema (`TutorPrompt.schema`). `FeedbackValidator` drops items whose quote is not in the transcript, unknown kinds, no-op suggestions and over-long lists; rebuilds a drifting “corrected” text from the accepted items; and never lets malformed output affect the delivered text. Only confirmed, undisputed, certain learner errors count toward personal topics.
 
 `TextProvider` sends OpenAI requests only to api.openai.com with the OpenAI key; a compatible server has its own Keychain slot. `localOnly` blocks every non-localhost request in one place. No automatic retries (no duplicate paid requests).
+
+## Text models on the Mac
+
+`LocalModelServer` starts the bundled `saidright-text` (llama.cpp's server) for one model, on 127.0.0.1 with a random port and a random key, and stops it when it has been idle or the app quits. Requests go through `LocalModelTransport`, one at a time.
+
+- **Translation** (`TranslationRoute`): Hy-MT3 if installed, then Apple Translation if it knows the pair, then the text provider.
+- **Editing and tips**: `ProviderSettings.builtIn` puts Gemma 4 in the place of the cloud service. It is a flag, not a new provider kind, because version 1 would discard all settings over a kind it does not know. The prompt is read while the person is still speaking.
+- **Styles** (`StyledTranslation`): every style but “as said” is one JSON request to the editing model (or the text provider) from the spoken language straight to the styled text. Restyling a finished translation swapped speaker and reader in tests. `isFaithful` checks script, links, figures and code; after one more try the plain translation is used and the person is told. Prompts come back as situation, tasks and conditions, and the app removes repetitions and lays them out.
+- **Requested lists, tables, paragraphs and headings** (`SpokenLayout`) are parsed by rules, before any model. Small models got 17 of 37 such requests right. Plain errands and steps (`TaskList`) follow rules after the edit: at temperature 0 the same sentence still came back as a list in one attempt and as prose in the next. A table in free words goes to a model; the answer counts only if names, figures and most words are still there. In translations the layout is found first and only its strings are translated.
+- On Macs with up to 12 GB both models share one server and take turns.
+- `QuickCleanup.keepingSpelling` gives back ё and the English words of mixed speech when the model changed only their spelling.
 
 ## Delivery
 

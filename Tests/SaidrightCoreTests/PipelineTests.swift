@@ -54,14 +54,26 @@ private func mode(_ level: CleanupLevel) -> Mode {
         #expect(transport.requestCount == 0)
     }
 
+    /// Fixed rules handle these since 2.0, so no model is asked.
+    @Test func lightEditAppliesSimpleRulesItself() async {
+        let transport = MockTransport(json: responsesReply("x"))
+        let cases = [
+            ("Я я думаю, это хорошая идея.", "Я думаю, это хорошая идея."),
+            ("Um, I think we should move the meeting.", "I think we should move the meeting."),
+            ("Сегодня утром я разбирался с тем, почему приложение так долго запускается на старых компьютерах.", "Сегодня утром я разбирался с тем, почему приложение так долго запускается на старых компьютерах."),
+        ]
+        for (raw, expected) in cases {
+            let result = await TextPipeline.edit(raw: raw, mode: mode(.light), provider: { TextProvider(settings: .openAITest, credential: "sk-test", transport: transport) })
+            #expect(result.output == expected && result.failure == nil)
+        }
+        #expect(transport.requestCount == 0)
+    }
+
     @Test func lightEditStillAsksWhenThereIsSomethingToDo() async {
         let cases = [
             "привет я буду через 10 минут",  // no capital, no full stop
-            "Ну короче, давай созвонимся завтра.",  // filler
-            "Я я думаю, это хорошая идея.",  // repetition
-            "Um, I think we should move the meeting.",  // filler
+            "Ну короче, давай созвонимся завтра.",  // words that need judgement
             "Купи молоко, хлеб, сыр и яйца.",  // a list: smart formatting may apply
-            "Сегодня утром я разбирался с тем, почему приложение так долго запускается на старых компьютерах.",  // longer than the limit
         ]
         for raw in cases {
             let transport = MockTransport(json: responsesReply(raw))
@@ -299,27 +311,71 @@ final class RoutingTransport: HTTPTransport, @unchecked Sendable {
         return m
     }
 
-    static let table = #"{"format":"structured","title":"","blocks":[{"type":"paragraph","text":"Составь таблицу:","items":[],"rows":[]},{"type":"table","text":"","items":[],"rows":[["Grok","Gemini","Copilot"]]}]}"#
+    /// Things, not errands: those are laid out by rules without a request (`TaskList`).
+    static let list = #"{"format":"structured","title":"","blocks":[{"type":"checklist","text":"","items":["Молоко для кофе","Письмо Арсену","Финал монтажа"],"rows":[]}]}"#
 
     @Test func layoutAskedTogetherWithTheEditIsUsed() async {
-        let raw = "составь таблицу со столбцами Grok Gemini и Copilot"
-        let transport = RoutingTransport(editorText: "Составь таблицу со столбцами Grok, Gemini и Copilot.") { _ in Self.table }
+        let raw = "молоко для кофе, письмо Арсену, финал монтажа"
+        let transport = RoutingTransport(editorText: "Молоко для кофе, письмо Арсену, финал монтажа.") { _ in Self.list }
         let result = await TextPipeline.edit(raw: raw, mode: tableMode(), provider: { TextProvider(settings: .openAITest, credential: "k", transport: transport) })
-        #expect(result.output.contains("| Grok | Gemini | Copilot |"))
+        #expect(result.output.contains("- [ ] Письмо Арсену"))
         #expect(transport.count == 2)  // edit + layout in parallel, no third request
     }
 
     @Test func layoutIsAskedAgainWhenTheEditorCorrectedAWord() async {
-        let raw = "Сставь таблицу со столбцами Grok, Gemini и Copilot"
-        let transport = RoutingTransport(editorText: "Составь таблицу со столбцами Grok, Gemini и Copilot.") { input in
-            input.contains("Сставь")
-                ? #"{"format":"structured","title":"","blocks":[{"type":"paragraph","text":"Сставь таблицу:","items":[],"rows":[]},{"type":"table","text":"","items":[],"rows":[["Grok","Gemini","Copilot"]]}]}"#
-                : Self.table
+        let raw = "молако для кофе, письмо Арсену, финал монтажа"
+        let transport = RoutingTransport(editorText: "Хлеб для кофе, письмо Арсену, финал монтажа.") { input in
+            input.contains("молако") ? Self.list.replacingOccurrences(of: "Молоко", with: "Молако") : Self.list.replacingOccurrences(of: "Молоко", with: "Хлеб")
         }
         let result = await TextPipeline.edit(raw: raw, mode: tableMode(), provider: { TextProvider(settings: .openAITest, credential: "k", transport: transport) })
-        #expect(result.output.hasPrefix("Составь таблицу:"))
+        #expect(result.output.contains("- [ ] Хлеб для кофе"))
         #expect(transport.count == 3)
-        #expect(transport.layoutInputs.last?.contains("Составь") == true)
+    }
+
+    @Test func errandsNeedNoLayoutAnswer() async {
+        let raw = "купить молоко, написать Арсену, закончить монтаж"
+        let transport = RoutingTransport(editorText: "Купить молоко, написать Арсену, закончить монтаж.") { _ in #"{"format":"prose","title":"","blocks":[]}"# }
+        let result = await TextPipeline.edit(raw: raw, mode: tableMode(), provider: { TextProvider(settings: .openAITest, credential: "k", transport: transport) })
+        #expect(result.output == "- [ ] Купить молоко\n- [ ] Написать Арсену\n- [ ] Закончить монтаж")
+    }
+
+    /// What was asked for by voice follows fixed rules: no request at all for short entries.
+    @Test func requestedLayoutNeedsNoModel() async {
+        for level in [CleanupLevel.light, .correct, .rewrite] {
+            var mode = tableMode()
+            mode.cleanup = level
+            let transport = RoutingTransport(editorText: "x") { _ in "{}" }
+            let result = await TextPipeline.edit(raw: "Составь таблицу со столбцами Grok, Gemini и Copilot", mode: mode, provider: { TextProvider(settings: .openAITest, credential: "k", transport: transport) })
+            #expect(result.output == "| Grok | Gemini | Copilot |\n| --- | --- | --- |")
+            #expect(transport.count == 0)
+        }
+        var off = tableMode()
+        off.rules.smartStructure = false
+        let plain = await TextPipeline.edit(raw: "Сделай список: молоко, хлеб, сыр.", mode: off, provider: { TextProvider(settings: .openAITest, credential: "k", transport: RoutingTransport(editorText: "Сделай список: молоко, хлеб, сыр.") { _ in "{}" }) })
+        #expect(!plain.output.contains("- "))
+    }
+
+    /// Longer sentences inside the layout are corrected as the mode says, or stay as they were.
+    @Test func sentencesInsideALayoutAreCorrected() async {
+        let raw = "I has two thing for you today. Make a list: milk, bread, eggs."
+        let good = RoutingTransport(editorText: "x") { _ in #"{"strings":["I have two things for you today."]}"# }
+        let edited = await TextPipeline.edit(raw: raw, mode: tableMode(), provider: { TextProvider(settings: .openAITest, credential: "k", transport: good) })
+        #expect(edited.output == "I have two things for you today.\n\n- Milk\n- Bread\n- Eggs")
+        let bad = RoutingTransport(editorText: "x") { _ in #"{"strings":["Sure!","Here you go"]}"# }
+        let kept = await TextPipeline.edit(raw: raw, mode: tableMode(), provider: { TextProvider(settings: .openAITest, credential: "k", transport: bad) })
+        #expect(kept.output.hasPrefix("I has two thing for you today."))
+    }
+
+    @Test func modelFillsATableRulesCannotRead() async {
+        let raw = "Can you put this in a table? The columns are plan, price and storage. Basic costs 5 euros and has 10 gigabytes, Pro costs 12 euros and has 100 gigabytes."
+        let answer = #"{"before":"","columns":["Plan","Price","Storage"],"rows":[["Basic","5 euros","10 gigabytes"],["Pro","12 euros","100 gigabytes"]],"after":""}"#
+        func run(_ json: String) async -> String {
+            await TextPipeline.edit(raw: raw, mode: tableMode(), provider: { TextProvider(settings: .openAITest, credential: "k", transport: RoutingTransport(editorText: raw) { _ in json }) }).output
+        }
+        #expect(await run(answer).contains("| Pro | 12 euros | 100 gigabytes |"))
+        // A changed or lost value is never used.
+        #expect(await run(answer.replacingOccurrences(of: "12 euros", with: "15 euros")) == raw)
+        #expect(await run(answer.replacingOccurrences(of: #",["Pro","12 euros","100 gigabytes"]"#, with: "")) == raw)
     }
 
     @Test func proseAnswerIsReusedWhenOnlyPunctuationChanged() async {
@@ -348,13 +404,5 @@ final class RoutingTransport: HTTPTransport, @unchecked Sendable {
         #expect(transport.layoutInputs.isEmpty)
         let prompt = EditorPrompt.system(for: rewriteMode(), flavor: .plain, formatsLists: true)
         #expect(prompt.contains("plain text: no Markdown"))
-    }
-
-    @Test func requestedTableStillUsesTheCheckedLayout() async {
-        let raw = "Составь таблицу со столбцами Grok, Gemini и Copilot"
-        let transport = RoutingTransport(editorText: "Составь таблицу со столбцами Grok, Gemini и Copilot.") { _ in ParallelLayout.table }
-        let result = await TextPipeline.edit(raw: raw, mode: rewriteMode(), provider: { TextProvider(settings: .openAITest, credential: "k", transport: transport) })
-        #expect(result.output.contains("| Grok | Gemini | Copilot |"))
-        #expect(!transport.layoutInputs.isEmpty)
     }
 }

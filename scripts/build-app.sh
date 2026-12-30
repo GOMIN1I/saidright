@@ -24,14 +24,26 @@ APP="$OUT/Saidright.app"
 # The bundle id lives only in Resources/Info.plist (change it with scripts/set-bundle-id.sh).
 BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$ROOT/Resources/Info.plist")"
 
-swift build -c "$CONFIG" --package-path "$ROOT" --product Saidright
+"$ROOT/scripts/build-engine.sh"
+"$ROOT/scripts/build-text-helper.sh"
+# Swift 6.4 writes the minimum system into the binary as its SDK. macOS then treats the app as one
+# made for macOS 14: no current window style and no on-device translation. So the SDK is named here.
+MIN_SYSTEM="$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' "$ROOT/Resources/Info.plist")"
+SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version)"
+swift build -c "$CONFIG" --package-path "$ROOT" --product Saidright \
+  -Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_SYSTEM" -Xlinker "$SDK_VERSION"
 BIN="$(swift build -c "$CONFIG" --package-path "$ROOT" --show-bin-path)/Saidright"
 
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Helpers"
+cp "$ROOT/Vendor/saidright-text" "$APP/Contents/Helpers/"
 cp "$BIN" "$APP/Contents/MacOS/Saidright"
+if ! xcrun vtool -show-build "$BIN" | grep -q "sdk $SDK_VERSION"; then
+  echo "error: the binary does not carry SDK $SDK_VERSION; macOS would run it in compatibility mode" >&2
+  exit 1
+fi
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" "$ROOT/Resources/Info.plist" > "$APP/Contents/Info.plist"
-cp "$ROOT/Resources/recognizer.py" "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/"
+cp "$ROOT/Resources/recognizer.py" "$ROOT/Resources/silero-vad.bin" "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/"
 # macOS 26+: Icon Composer icon with automatic dark and tinted appearances (Assets.car).
 # The .icns stays as the icon for older systems and for Finder previews.
 if xcrun --find actool >/dev/null 2>&1; then
@@ -59,6 +71,8 @@ if [[ -z "$IDENTITY" ]]; then
   IDENTITY="-"
   echo "warning: no signing identity found; signing ad hoc. Permissions will need to be granted again after each rebuild." >&2
 fi
+codesign --force --options runtime --timestamp=none --sign "$IDENTITY" \
+  --identifier "$BUNDLE_ID.text" "$APP/Contents/Helpers/saidright-text"
 codesign --force --options runtime --timestamp=none --sign "$IDENTITY" \
   --identifier "$BUNDLE_ID" --entitlements "$ROOT/Resources/entitlements.plist" "$APP"
 codesign --verify --strict "$APP"

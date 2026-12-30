@@ -12,7 +12,7 @@ permissions:
 jobs:
   dmg:
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
@@ -21,6 +21,12 @@ jobs:
           persist-credentials: false
       - name: Tag matches VERSION
         run: test "${GITHUB_REF_NAME#v}" = "$(cat VERSION)"
+      - name: Speech engine (transcribe.cpp at a pinned commit)
+        run: |
+          command -v cmake >/dev/null || brew install cmake
+          scripts/build-engine.sh
+      - name: Text model helper (llama.cpp at a pinned commit)
+        run: scripts/build-text-helper.sh
       - name: Tests
         run: swift test
       - name: Build (ad hoc)

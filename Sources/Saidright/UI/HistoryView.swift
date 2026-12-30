@@ -18,10 +18,10 @@ struct HistoryView: View {
             List(records, selection: $selection) { record in
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 5) {
-                        Image(systemName: record.modeSymbol).font(.system(size: 10))
-                        Text(record.modeName).font(.system(size: 10, weight: .semibold))
-                        Spacer()
-                        Text(record.date, format: .dateTime.day().month().hour().minute()).font(.system(size: 10)).foregroundStyle(DS.Palette.secondaryText)
+                        Image(systemName: record.modeSymbol).font(.system(size: 11))
+                        Text(record.modeName).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                        Spacer(minLength: DS.Space.s)
+                        Text(record.date.formatted(.dateTime.day().month().hour().minute().locale(Localizer.shared.locale))).font(.system(size: 11)).foregroundStyle(DS.Palette.secondaryText).fixedSize()
                     }
                     .foregroundStyle(DS.Palette.secondaryText)
                     Text(record.output.isEmpty ? tr("history.empty") : record.output).font(DS.Font.body).lineLimit(2)
@@ -33,6 +33,7 @@ struct HistoryView: View {
                     Button(tr("history.delete"), role: .destructive) { model.deleteRecord(record.id) }
                 }
             }
+            .onAppear { if selection == nil { selection = records.first?.id } }
             .searchable(text: $query, placement: .sidebar, prompt: tr("history.search"))
             .overlay { if records.isEmpty { ContentUnavailableView(tr("history.none"), systemImage: "clock", description: Text(tr("history.noneDetail"))) } }
             .navigationSplitViewColumnWidth(min: 240, ideal: 280)
@@ -79,9 +80,11 @@ struct HistoryDetail: View {
                 HStack {
                     Label(record.modeName, systemImage: record.modeSymbol).font(DS.Font.headline)
                     Spacer()
-                    Text(record.date, format: .dateTime).font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText)
+                    Text(record.date.formatted(Date.FormatStyle(date: .long, time: .shortened).locale(Localizer.shared.locale))).font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText)
                 }
-                if let edited = record.edited {
+                if let pair = record.translation, let edited = record.edited {
+                    TranslationPages(said: record.raw, written: edited, pair: pair, lineLimit: nil)
+                } else if let edited = record.edited {
                     ComparisonView(original: record.raw, edited: edited)
                 } else {
                     Text(record.raw).font(DS.Font.reading).textSelection(.enabled)

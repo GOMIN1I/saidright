@@ -83,12 +83,25 @@ struct MainView: View {
         .buttonStyle(.plain)
         .font(DS.Font.caption)
         .foregroundStyle(DS.Palette.secondaryText)
+        // Keeps the small text readable when a bright fold passes behind it.
+        .shadow(color: DS.Brand.canvas.opacity(0.9), radius: 4)
     }
 }
 
 /// Mode switcher: a compact menu with a chevron, symbol and name (never colour alone).
 struct ModeMenu: View {
     @Environment(AppModel.self) private var model
+
+    /// AppKit draws a menu's label at its full width, so a long name would push the window's
+    /// content over both edges. It is shortened here; the menu and VoiceOver have the whole name.
+    static func fitting(_ name: String, width: CGFloat = 220) -> String {
+        let font = NSFont.systemFont(ofSize: 13, weight: .semibold)
+        func fits(_ s: String) -> Bool { (s as NSString).size(withAttributes: [.font: font]).width <= width }
+        guard !fits(name) else { return name }
+        var short = name
+        while !short.isEmpty, !fits(short + "…") { short.removeLast() }
+        return short.trimmingCharacters(in: .whitespaces) + "…"
+    }
 
     var body: some View {
         Menu {
@@ -104,12 +117,13 @@ struct ModeMenu: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: model.activeMode.symbol)
-                Text(model.activeMode.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                Text(Self.fitting(model.activeMode.name)).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(DS.Palette.secondaryText)
             }
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
+        .tint(DS.Brand.accentText)
         .fixedSize()
         .padding(.horizontal, 12).padding(.vertical, 7)
         .glass(Capsule(), interactive: true)
@@ -178,6 +192,7 @@ struct RecordButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.brandTint) private var brand
     @State private var hovering = false
 
     var body: some View {
@@ -195,100 +210,32 @@ struct RecordButton: View {
             .frame(width: 84, height: 44)
             .padding(5)
             .glass(Capsule(), interactive: true)
-            .background { LivingHalo(intensity: model.isRecording ? 1 : model.isBusy ? 0.8 : hovering ? 0.65 : 0.45, speed: model.isBusy ? 2.4 : 1) }
+            .background {
+                if brand {
+                    Iridescence(kind: .halo, strength: model.isBusy ? 1 : hovering ? 0.85 : 0.6, reach: 26).padding(-26)
+                }
+            }
             .contentShape(Capsule())
             .scaleEffect(hovering && !reduceMotion ? 1.03 : 1)
             .animation(DS.Motion.quick, value: hovering)
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .onChange(of: liveLevel) { _, level in LiveLight.target = level }
         .disabled(model.isBusy && !model.isRecording)
         .accessibilityLabel(model.isRecording ? tr("main.stopRecording") : tr("main.startRecording"))
+    }
+
+    /// The voice while it records, a steady current while the text is made.
+    private var liveLevel: Float {
+        if model.isRecording { return min(1, Float(model.capsule.levels.max() ?? 0) * 1.2) }
+        return model.isBusy ? 0.45 : 0
     }
 
     private var tint: Color {
         if model.isRecording { return model.capsule.recordingColor }
         if model.isBusy { return model.capsule.processingColor }
         return model.capsule.recordingColor
-    }
-}
-
-/// A soft ring of the brand lights (voice blue, violet, rose, sky) turning slowly behind the record
-/// control, so the window feels alive; brighter while it listens or thinks. The turn is a
-/// Core Animation rotation (no per-frame work in the app); still with Reduce Motion.
-struct LivingHalo: View {
-    var intensity: Double
-    var speed: Double
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.brandTint) private var brand
-
-    var body: some View {
-        if brand {
-            HaloLayer(speed: reduceMotion ? 0 : speed)
-                // A static, blurred ring as the mask: drawn once; only the colours behind it turn.
-                .mask {
-                    Capsule().strokeBorder(.white, lineWidth: 4).padding(10).blur(radius: 4)
-                }
-                .padding(-13)
-                .opacity(intensity)
-                .animation(.easeInOut(duration: 0.6), value: intensity)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-    }
-}
-
-private struct HaloLayer: NSViewRepresentable {
-    var speed: Double
-    func makeNSView(context: Context) -> HaloView { HaloView() }
-    func updateNSView(_ view: HaloView, context: Context) { view.spin(speed) }
-}
-
-final class HaloView: NSView {
-    private let conic = CAGradientLayer()
-    private var current: Double = -1
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-        layer?.masksToBounds = true
-        conic.type = .conic
-        conic.startPoint = CGPoint(x: 0.5, y: 0.5)
-        conic.endPoint = CGPoint(x: 0.5, y: 0)
-        let hexes: [UInt32] = [0x3D6BFF, 0x7B5CFF, 0xFF5257, 0x5BC8FF, 0x3D6BFF]
-        conic.colors = hexes.map(Self.color)
-        layer?.addSublayer(conic)
-    }
-    required init?(coder: NSCoder) { fatalError() }
-
-    override func layout() {
-        super.layout()
-        // A square larger than the view, so the rotating colours always cover the ring.
-        let side = max(bounds.width, bounds.height) * 1.5
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        conic.bounds = CGRect(x: 0, y: 0, width: side, height: side)
-        conic.position = CGPoint(x: bounds.midX, y: bounds.midY)
-        CATransaction.commit()
-    }
-
-    private static func color(_ hex: UInt32) -> CGColor {
-        let red = CGFloat((hex >> 16) & 0xFF) / 255
-        let green = CGFloat((hex >> 8) & 0xFF) / 255
-        let blue = CGFloat(hex & 0xFF) / 255
-        return CGColor(srgbRed: red, green: green, blue: blue, alpha: 1)
-    }
-
-    func spin(_ speed: Double) {
-        guard speed != current else { return }
-        current = speed
-        conic.removeAnimation(forKey: "spin")
-        guard speed > 0 else { return }
-        let spin = CABasicAnimation(keyPath: "transform.rotation.z")
-        spin.fromValue = 0
-        spin.toValue = -Double.pi * 2
-        spin.duration = 9 / speed
-        spin.repeatCount = .infinity
-        conic.add(spin, forKey: "spin")
     }
 }
 

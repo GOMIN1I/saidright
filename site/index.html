@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Saidright — speak freely on your Mac</title>
-<meta name="description" content="Free, open-source dictation for Mac. Speak in any app: your words appear at the cursor, shaped as a message, a prompt, a checklist or a table — and a friendly tip helps you grow in the language you're learning. Runs on your Mac.">
-<meta property="og:title" content="Saidright — speak freely on your Mac">
-<meta property="og:description" content="Stop fearing imperfect words. Set your speech free. Dictation for Mac with smart formatting, voice tables and language tips. Free, open source, on-device.">
+<title>Saidright: speak your language, write theirs</title>
+<meta name="description" content="Free, open-source dictation and translation for Mac. Speak your language in any app: the text appears at the cursor, clean, or already in the language of the person you are writing to. Runs on your Mac.">
+<meta property="og:title" content="Speak your language. Write theirs.">
+<meta property="og:description" content="Dictation and translation for Mac, at your cursor in any app. 25 languages. Free, open source, on your Mac.">
 <meta property="og:image" content="https://gomin1i.github.io/saidright/assets/social.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0E1430">
@@ -45,7 +45,7 @@
 
   /* ---------- Nav ---------- */
   nav { position: fixed; inset: 0 0 auto; z-index: 50; transition: background .3s ease, border-color .3s ease; border-bottom: 1px solid transparent; }
-  nav.solid { background: rgba(14,20,48,.72); backdrop-filter: saturate(170%) blur(18px); -webkit-backdrop-filter: saturate(170%) blur(18px); border-color: var(--line-dark); }
+  nav.solid { background: rgba(14,20,48,.92); backdrop-filter: saturate(170%) blur(18px); -webkit-backdrop-filter: saturate(170%) blur(18px); border-color: var(--line-dark); }
   nav .wrap { display: flex; align-items: center; gap: 22px; height: 64px; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; letter-spacing: -.02em; text-decoration: none; }
   .brand img { width: 30px; height: 30px; }
@@ -70,18 +70,15 @@
 
   /* ---------- Hero ---------- */
   .hero { position: relative; padding: 132px 0 96px; overflow: hidden; isolation: isolate; }
-  .hero::before { content: ""; position: absolute; inset: -20% -10% 0; z-index: -1;
-    background:
-      radial-gradient(40% 50% at var(--gx, 72%) var(--gy, 38%), rgba(61,107,255,.42), transparent 70%),
-      radial-gradient(28% 36% at 90% 82%, rgba(255,90,78,.20), transparent 70%),
-      radial-gradient(50% 60% at 8% 10%, rgba(42,58,120,.9), transparent 70%),
-      linear-gradient(180deg, #19245A 0%, var(--night) 70%);
-    transition: background-position 1s ease; }
-  .hero .wrap { display: grid; grid-template-columns: 1fr 1.08fr; gap: 56px; align-items: center; }
+  .hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(14,20,48,.72), rgba(14,20,48,.18) 62%), linear-gradient(180deg, transparent 62%, var(--night)); }
+  /* Silk: the same moving light as in the app's window. One plain colour without WebGL. */
+  canvas.silk { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: -2; }
+  .hero .wrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
   @media (max-width: 980px) { .hero .wrap { grid-template-columns: 1fr; gap: 44px; } .hero { padding-top: 108px; } }
   .kicker { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--on-dark-muted); }
   .kicker img { width: 22px; height: 22px; }
-  h1 { font-size: clamp(52px, 8.2vw, 104px); line-height: .96; letter-spacing: -.05em; font-weight: 750; margin: 20px 0 22px; }
+  h1 { font-size: clamp(44px, 5.5vw, 74px); line-height: 1; letter-spacing: -.05em; font-weight: 750; margin: 20px 0 22px; }
+  html[lang="ru"] h1 { font-size: clamp(38px, 4.7vw, 62px); line-height: 1.04; }
   h1 .cursor { display: inline-block; width: .075em; height: .82em; margin-left: .06em; vertical-align: -.04em; background: var(--coral); border-radius: .02em; position: relative; animation: blink 1.1s steps(1) infinite; }
   h1 .cursor::before, h1 .cursor::after { content: ""; position: absolute; left: -.07em; width: .215em; height: .07em; background: inherit; border-radius: .04em; }
   h1 .cursor::before { top: 0; } h1 .cursor::after { bottom: 0; }
@@ -92,7 +89,7 @@
 
   /* Stage: a document window above the Dock area where the real capsule lives. */
   .stage { position: relative; aspect-ratio: 1.12; max-height: 560px; border-radius: var(--r-lg); overflow: hidden;
-    background: radial-gradient(60% 50% at 20% 100%, rgba(61,107,255,.38), transparent 70%), radial-gradient(50% 45% at 92% 92%, rgba(255,90,78,.30), transparent 70%), linear-gradient(165deg, #2B3B7E, #162050 55%, #1F1A44);
+    background: rgba(24,34,84,.42); backdrop-filter: blur(22px) saturate(150%); -webkit-backdrop-filter: blur(22px) saturate(150%);
     box-shadow: 0 40px 120px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.10); }
   .win { position: absolute; inset: 24px 24px auto; background: #FBFAF7; color: #1A1F36; border-radius: 14px; box-shadow: 0 16px 50px rgba(0,0,0,.35); overflow: hidden; }
   .win .top { display: flex; align-items: center; gap: 7px; padding: 12px 14px; border-bottom: 1px solid #EEEBE4; font-size: 13px; color: #8A8778; }
@@ -156,7 +153,7 @@
   .corr b { font-weight: 700; }
   .acts { position: absolute; left: 16px; right: 16px; bottom: 14px; display: flex; gap: 6px; }
   .acts span { font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.1); }
-  .acts .go { margin-left: auto; background: var(--coral); color: #fff; }
+  .acts .go { margin-left: auto; background: #D93D32; color: #fff; }
 
   /* ---------- Thesis ---------- */
   .thesis { padding: 140px 0 150px; background: linear-gradient(180deg, var(--night), #0A0F26); text-align: left; }
@@ -164,6 +161,50 @@
   .thesis h2 .soft { color: var(--on-dark-faint); transition: color 1.2s ease; }
   .thesis.lit h2 .soft { color: var(--on-dark); }
   .thesis p { font-size: clamp(18px, 1.7vw, 22px); color: var(--on-dark-muted); max-width: 34em; margin: 34px 0 0; }
+
+  /* ---------- Translation: the app's card, working ---------- */
+  .across { isolation: isolate; overflow: hidden; background: #0A0F26; }
+  .across::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, #0A0F26, transparent 26%, transparent 78%, #0A0F26); }
+  .across .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 56px; align-items: center; }
+  .across .intro { margin-bottom: 30px; }
+  .people { display: flex; flex-wrap: wrap; gap: 8px; }
+  .people button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: rgba(12,17,42,.6); color: var(--on-dark); font: 650 15px "Onest", sans-serif; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); transition: background .2s, color .2s; }
+  .people button:hover { background: rgba(255,255,255,.14); }
+  .people button[aria-pressed="true"] { background: #fff; color: var(--night); }
+  .across .note { color: var(--on-dark-muted); margin-top: 26px; max-width: 34em; }
+  .talk { display: grid; gap: 14px; }
+  .chat { background: #FBFAF7; color: #1A1F36; border-radius: 18px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.42); color-scheme: light; }
+  .chat .top { display: flex; align-items: center; gap: 7px; padding: 13px 16px; border-bottom: 1px solid #EEEBE4; font-size: 13px; font-weight: 600; color: #5F5C52; }
+  .chat .top i { width: 11px; height: 11px; border-radius: 50%; background: #E4E0D7; }
+  .chat .top span { margin-left: 8px; }
+  .chat .body { min-height: 212px; padding: 22px; display: grid; align-content: end; gap: 12px; }
+  .bubble { justify-self: end; max-width: 88%; margin: 0; padding: 13px 18px; border-radius: 20px 20px 6px 20px; background: #2F5BEA; color: #fff; font-size: clamp(18px, 1.6vw, 21px); line-height: 1.42; overflow-wrap: anywhere; white-space: pre-line; }
+  .film { padding: 0 0 130px; background: #0A0F26; }
+  .film video { display: block; width: 100%; height: auto; aspect-ratio: 16/9; border-radius: 22px; background: #0A0F26; box-shadow: 0 30px 90px rgba(0,0,0,.5); }
+  .spokenline { justify-self: end; max-width: 88%; margin: 0; font-size: 15px; line-height: 1.45; color: #67645A; text-align: right; }
+  .tcard { width: min(100%, 440px); justify-self: center; padding: 14px; border-radius: 22px; background: linear-gradient(180deg, #232429, #131418); color: #F2F2F4; box-shadow: 0 24px 60px rgba(0,0,0,.5), inset 0 0 0 .75px rgba(255,255,255,.16); }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); gap: 4px; align-items: center; }
+  .pair label { position: relative; display: block; border-radius: 12px; background: rgba(255,255,255,.08); font-size: 12px; color: rgba(255,255,255,.66); }
+  .pair label > span { position: absolute; left: 13px; top: 8px; pointer-events: none; }
+  .pair select { appearance: none; -webkit-appearance: none; width: 100%; min-height: 56px; padding: 22px 30px 6px 13px; border: 0; border-radius: 12px; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-opacity='.65' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center/12px; color: #F2F2F4; font: 600 17px "Onest", "Hiragino Sans", "PingFang SC", sans-serif; cursor: pointer; text-overflow: ellipsis; }
+  .pair select option { color: #1A1F36; background: #fff; }
+  .swap { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; display: grid; place-items: center; transition: background .2s, rotate .4s var(--ease-spring); }
+  .swap:hover { background: rgba(255,255,255,.1); }
+  .swap.turn { rotate: 180deg; }
+  .swap svg { width: 20px; height: 20px; }
+  .styles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+  .styles button { min-height: 56px; padding: 7px 2px; border: 0; border-radius: 12px; background: none; color: rgba(255,255,255,.7); font: 500 13px "Onest", sans-serif; cursor: pointer; display: grid; justify-items: center; align-content: center; gap: 4px; transition: background .2s, color .2s; }
+  .styles button:hover { background: rgba(255,255,255,.08); }
+  .styles button[aria-pressed="true"] { background: rgba(255,255,255,.16); color: #fff; font-weight: 650; }
+  .styles svg { width: 18px; height: 18px; }
+  .live { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-left: 4px; }
+  .live .capsule { height: 34px; min-width: 0; padding: 0; background: none; box-shadow: none; }
+  .live p { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.3; }
+  .live small { display: block; font-size: 12.5px; font-weight: 400; color: rgba(255,255,255,.66); }
+  .live button { margin-left: auto; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #D93D32; color: #fff; font: 650 15px "Onest", sans-serif; cursor: pointer; }
+  .live button:hover { background: #C5352B; }
+  .talk .in { animation: rise .45s var(--ease-spring) both; }
+  @media (max-width: 980px) { .across .wrap { grid-template-columns: minmax(0, 1fr); gap: 40px; } }
 
   /* ---------- Light sections ---------- */
   .light { background: var(--mist); color: var(--ink); color-scheme: light; }
@@ -178,7 +219,9 @@
   .play { display: grid; grid-template-columns: 1.25fr 1fr; gap: 28px; align-items: stretch; }
   @media (max-width: 980px) { .play { grid-template-columns: 1fr; } }
   .desk { position: relative; min-height: 420px; border-radius: var(--r-lg); overflow: hidden; display: grid; place-items: end center; padding-bottom: 46px;
-    background: radial-gradient(50% 60% at 30% 30%, #4A63C9, transparent 70%), radial-gradient(45% 55% at 85% 75%, #E0705F, transparent 70%), linear-gradient(140deg, #2A3A78, #19224F); transition: background .6s ease; }
+    background: #111A44; isolation: isolate; transition: background .6s ease; }
+  .desk canvas.silk { transition: opacity .6s ease; }
+  .desk:not([data-wall="indigo"]) canvas.silk { opacity: 0; }
   .desk[data-wall="dusk"] { background: radial-gradient(50% 60% at 25% 30%, #C77DFF, transparent 70%), radial-gradient(45% 55% at 85% 75%, #FF9F68, transparent 70%), linear-gradient(140deg, #4B2C70, #1C1638); }
   .desk[data-wall="paper"] { background: radial-gradient(50% 60% at 25% 30%, #FFFFFF, transparent 70%), radial-gradient(45% 55% at 80% 80%, #C9D6FF, transparent 70%), linear-gradient(140deg, #ECEFF8, #D5DCF0); }
   .desk .capsule { --s: 1.6; }
@@ -207,7 +250,7 @@
   .tints .sw { width: 92px; height: 58px; border-radius: 12px; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; box-shadow: 0 0 0 1px var(--line-light); margin-bottom: 6px; }
 
   /* Modes */
-  .modes { background: radial-gradient(60% 50% at 90% 0%, rgba(61,107,255,.30), transparent 70%), linear-gradient(180deg, #121A44, var(--night)); }
+  .modes { background: linear-gradient(180deg, #131C49, var(--night)); }
   .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; align-items: center; }
   .tabs button { display: inline-flex; gap: 8px; align-items: center; border: 0; cursor: pointer; padding: 11px 18px; border-radius: 999px; background: rgba(255,255,255,.07); color: var(--on-dark-muted); font: 650 15px "Onest", sans-serif; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); transition: background .2s, color .2s; }
   .tabs button svg { width: 16px; height: 16px; }
@@ -220,7 +263,7 @@
   .pane.say { background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px var(--line-dark); }
   .pane.get { background: var(--paper); color: #1A1F36; box-shadow: 0 30px 70px rgba(0,0,0,.35); }
   .pane h3 { font-size: 14px; font-weight: 600; margin: 0 0 14px; color: var(--on-dark-faint); }
-  .pane.get h3 { color: #8A8778; }
+  .pane.get h3 { color: #67645A; }
   .pane .quote { font-size: 20px; line-height: 1.5; color: var(--on-dark-muted); }
   .pane .quote em { font-style: normal; color: var(--on-dark-faint); }
   .pane.get .out { font-size: 18px; line-height: 1.55; }
@@ -261,7 +304,7 @@
   .aiband .logos span { padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.09); font-weight: 650; font-size: 14px; }
 
   /* Languages */
-  .langs { background: radial-gradient(45% 50% at 10% 20%, rgba(255,90,78,.22), transparent 70%), radial-gradient(50% 50% at 95% 90%, rgba(61,107,255,.25), transparent 70%), #0B1029; }
+  .langs { background: #0B1029; }
   .grow { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
   @media (max-width: 980px) { .grow { grid-template-columns: 1fr; } }
   .tipimg { margin: 0; display: grid; place-items: center; }
@@ -272,7 +315,8 @@
   .points .dot svg { width: 20px; height: 20px; color: var(--coral); }
   .points h3 { font-size: 18px; margin: 2px 0 4px; letter-spacing: -.01em; }
   .points p { margin: 0; color: var(--on-dark-muted); font-size: 16px; }
-  .langcloud { margin-top: 64px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .cloudh { margin: 72px 0 0; font-size: 26px; letter-spacing: -.02em; }
+  .langcloud { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 8px; }
   .langcloud span { padding: 7px 14px; border-radius: 999px; background: rgba(255,255,255,.06); color: var(--on-dark-muted); font-size: 14px; box-shadow: inset 0 0 0 1px var(--line-dark); }
   .langcloud span.hot { background: rgba(255,90,78,.16); color: #FFB3AC; box-shadow: none; }
 
@@ -335,6 +379,7 @@
   <div class="wrap">
     <a class="brand" href="#top"><img src="assets/icon-512.png" alt="">Saidright</a>
     <div class="links">
+      <a href="#translate" data-i18n="nav.translate">Translation</a>
       <a href="#design" data-i18n="nav.design">Design</a>
       <a href="#modes" data-i18n="nav.modes">Modes</a>
       <a href="#structure" data-i18n="nav.structure">Tables</a>
@@ -351,23 +396,24 @@
 </nav>
 
 <header class="hero" id="top">
+  <canvas class="silk" aria-hidden="true"></canvas>
   <div class="wrap">
     <div>
       <span class="kicker"><img src="assets/icon-512.png" alt=""><span data-i18n="hero.kicker">Saidright for Mac · free and open source</span></span>
-      <h1><span data-i18n="hero.title">Speak freely.</span><span class="cursor" aria-hidden="true"></span></h1>
-      <p class="lead" data-i18n="hero.lead">Say it the way it comes. Your words land where you type — shaped as a message, a prompt for AI, a checklist or a table. Learning a language? A gentle tip shows the one thing worth fixing.</p>
+      <h1><span data-i18n-html="hero.title">Speak your language. <br>Write theirs.</span><span class="cursor" aria-hidden="true"></span></h1>
+      <p class="lead" data-i18n="hero.lead">Press a key in any Mac app and talk. The text appears at your cursor: clean, in your language, or already in the language of the person you are writing to. 25 languages, on your Mac.</p>
       <div class="cta">
         <a class="btn primary" href="#install" data-download>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16"/></svg>
           <span data-i18n="hero.download">Download for Mac</span>
         </a>
-        <a class="btn ghost" href="#design" data-i18n="hero.tour">See it in action</a>
+        <a class="btn ghost" href="#translate" data-i18n="hero.tour">Try the translation</a>
       </div>
       <p class="fine" data-i18n="hero.fine">Apple silicon, macOS 14 or later. No account, no subscription.</p>
     </div>
 
     <div class="stage" id="stage" aria-label="Animated demo: speaking, the capsule, and the text that appears" role="img">
-      <div class="modechip" id="modechip"><span id="modename">Message</span><kbd>⌃⌥M</kbd></div>
+      <div class="modechip" id="modechip"><span id="modename">Translation</span><kbd id="modekey">⌃⌥T</kbd></div>
       <div class="win">
         <div class="top"><i></i><i></i><i></i><span id="appname">Messages</span></div>
         <div class="field" id="field"><span class="caret"></span></div>
@@ -387,8 +433,53 @@
 <main>
 <section class="thesis" id="thesis">
   <div class="wrap">
-    <h2 data-i18n-html="thesis.title"><span class="soft">Stop fearing imperfect words.</span> Set your speech free.</h2>
-    <p data-i18n="thesis.body">Most of us type slower than we think and speak more freely than we write. Saidright lets you talk the way you talk — with pauses, mixed languages and the odd mistake — and gives back clean text. Every sentence makes you a little better at saying what you mean, to people and to AI.</p>
+    <h2 data-i18n-html="thesis.title"><span class="soft">Another language shouldn’t make you say less.</span> Say all of it.</h2>
+    <p data-i18n="thesis.body">You think, joke and care in your own language. Saidright carries that to a friend in Kyoto, a landlord in Madrid or a colleague in Berlin, in the app where you already talk to them. When you stay in your own language, your words come out clean. When you learn a new one, it helps you take the next step.</p>
+  </div>
+</section>
+
+<section class="film" id="film">
+  <div class="wrap"><video controls playsinline preload="none" poster="assets/film/poster-en.jpg" width="1920" height="1080" data-label="film" aria-label="The Saidright film, one minute, with sound"><source src="assets/film/film-en.mp4" type="video/mp4"></video></div>
+</section>
+
+<section class="across" id="translate">
+  <canvas class="silk" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <div>
+      <h2 data-i18n="x.title">Say it in yours. Send it in theirs.</h2>
+      <p class="intro" data-i18n="x.intro">⌃⌥T opens this card over whatever you are doing. Choose two languages, speak, press again: the translation is at your cursor. Pick a style too: as you said it, casual, business or a prompt for an AI. Try it.</p>
+      <div class="people" role="group" data-label="people" aria-label="Who you are writing to">
+        <button type="button" data-scene="love" aria-pressed="true" data-i18n="x.love">To someone you love</button>
+        <button type="button" data-scene="home" aria-pressed="false" data-i18n="x.home">To the landlord</button>
+        <button type="button" data-scene="client" aria-pressed="false" data-i18n="x.client">To a freelancer</button>
+        <button type="button" data-scene="ai" aria-pressed="false" data-i18n="x.ai">To an AI assistant</button>
+      </div>
+      <p class="note" data-i18n="x.note">Saved answers from the models inside the app; this page does not listen to you. A small model sometimes picks an odd word, so read important letters before you send them.</p>
+    </div>
+    <div class="talk">
+      <div class="chat">
+        <div class="top"><i></i><i></i><i></i><span data-i18n="x.chat">Messages</span></div>
+        <div class="body" id="talkBody" aria-live="polite"></div>
+      </div>
+      <div class="tcard">
+        <div class="pair">
+          <label><span data-i18n="x.from">I speak</span><select id="from"></select></label>
+          <button class="swap" id="swap" type="button" data-label="swap" aria-label="Swap languages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4 4-4-4 4-4"/></svg></button>
+          <label><span data-i18n="x.to">I get</span><select id="to"></select></label>
+        </div>
+        <div class="styles" id="styles" role="group" data-label="styles" aria-label="Style">
+          <button type="button" data-style="asSaid" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg><span data-i18n="y.asSaid">As said</span></button>
+          <button type="button" data-style="casual" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span data-i18n="y.casual">Casual</span></button>
+          <button type="button" data-style="business" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18v11H3zM9 8V5h6v3M3 13h18"/></svg><span data-i18n="y.business">Business</span></button>
+          <button type="button" data-style="prompt" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 4h5M15 20h5M17.5 4v16M3 17l4-10 4 10M4.4 14h5.2"/></svg><span data-i18n="y.prompt">Prompt</span></button>
+        </div>
+        <div class="live">
+          <div class="capsule done" id="talkCapsule" aria-hidden="true"></div>
+          <p><span id="talkState"></span><small data-i18n="x.local">Everything stays on this Mac</small></p>
+          <button type="button" id="again" data-i18n="x.again">Say it</button>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -398,8 +489,9 @@
     <p class="intro" data-i18n="d.intro">A small capsule that lives above your Dock. It breathes with your voice, shimmers while it thinks, and settles with a quiet check. Make it yours — try it right here.</p>
     <div class="play">
       <div class="desk" id="desk" data-wall="indigo">
+        <canvas class="silk" aria-hidden="true"></canvas>
         <div class="wallpick" role="group" aria-label="Wallpaper">
-          <button type="button" data-wall="indigo" aria-pressed="true" style="background:linear-gradient(140deg,#4A63C9,#E0705F)" aria-label="Indigo"></button>
+          <button type="button" data-wall="indigo" aria-pressed="true" style="background:linear-gradient(140deg,#111A44 35%,#5F8DFF)" aria-label="Indigo"></button>
           <button type="button" data-wall="dusk" aria-pressed="false" style="background:linear-gradient(140deg,#C77DFF,#FF9F68)" aria-label="Dusk"></button>
           <button type="button" data-wall="paper" aria-pressed="false" style="background:linear-gradient(140deg,#fff,#C9D6FF)" aria-label="Paper"></button>
         </div>
@@ -439,7 +531,7 @@
     <div class="shotband">
       <figure class="shot"><img data-shot="appearance" src="assets/shots/en/appearance.jpg" alt="Appearance settings in Saidright: a live capsule preview, theme, window colour, material and palettes" loading="lazy" width="1720" height="1280"></figure>
       <div>
-        <p class="caption"><b data-i18n="d.capT">Every detail, previewed live</b><span data-i18n="d.cap">Material, palette, size, position, motion and sounds — each change shows in the preview before you dictate. Windows take on Saidright's indigo: airy in light mode, deep at night.</span></p>
+        <p class="caption"><b data-i18n="d.capT">Every detail, previewed live</b><span data-i18n="d.cap">Material, palette, size, position, motion and sounds: each change shows in the preview before you dictate. The window itself is dark silk in Saidright’s indigo that moves with your voice, and airy in light mode.</span></p>
         <div class="tints" aria-hidden="true">
           <figure><div class="sw"><span style="background:#F2F4FB"></span><span style="background:#0E1430"></span></div><span data-i18n="d.tint1">Saidright</span></figure>
           <figure><div class="sw"><span style="background:#EDEDED"></span><span style="background:#292929"></span></div><span data-i18n="d.tint2">System</span></figure>
@@ -472,7 +564,7 @@
 <section class="light" id="structure">
   <div class="wrap">
     <h2 data-i18n="s.title">Say a list. Get a checklist. Say a table. Get a table.</h2>
-    <p class="intro" data-i18n="s.intro">Saidright hears structure in what you say — tasks, items, steps, comparisons — and lays it out. Ordinary sentences stay sentences. Notes, Pages, Word and Mail get a real table; messengers and AI chats get clean text. Nothing is added, nothing is lost: every word comes from you.</p>
+    <p class="intro" data-i18n="s.intro">Saidright hears structure in what you say — tasks, items, steps, comparisons — and lays it out. Ask in your own words, and the layout is right at once, in translations too. Ordinary sentences stay sentences. Notes, Pages, Word and Mail get a real table; messengers and AI chats get clean text. Nothing is added, nothing is lost: every word comes from you.</p>
     <div class="examples" id="examples"></div>
     <div class="aiband">
       <div>
@@ -493,38 +585,40 @@
         <ul class="points">
           <li><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h10M10 6l6 6-6 6"/></svg></span><div><h3 data-i18n="l1.t">One tip, explained like a friend</h3><p data-i18n="l1.p">A short reason in your own language, pitched to your level. Ask “Why?” for the rule and an example.</p></div></li>
           <li><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span><div><h3 data-i18n="l2.t">From tips to skills</h3><p data-i18n="l2.p">“Practise later” turns a correction into a spaced-review card. Recurring topics show what to work on next.</p></div></li>
-          <li><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span><div><h3 data-i18n="l3.t">Mix languages mid-sentence</h3><p data-i18n="l3.p">Switch between your languages in one breath. Terms keep their spelling, and nothing is translated behind your back.</p></div></li>
+          <li><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span><div><h3 data-i18n="l3.t">Mix languages mid-sentence</h3><p data-i18n="l3.p">Russian and English fit into one breath. Terms keep their spelling, and nothing is translated unless you ask.</p></div></li>
           <li><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M5 12H3M21 12h-2M7 7 5.5 5.5M18.5 18.5 17 17M7 17l-1.5 1.5M18.5 5.5 17 7"/></svg></span><div><h3 data-i18n="l4.t">Honest, never noisy</h3><p data-i18n="l4.p">Correct sentences get nothing. If the recognizer may have misheard you, the tip says so and never counts it as your mistake.</p></div></li>
         </ul>
       </div>
       <figure class="tipimg"><img data-shot="tip" src="assets/shots/en/tip.png" alt="A Saidright tip card: “I am agree” becomes “I agree”, with a short reason, a longer explanation and an example" loading="lazy" ></figure>
     </div>
-    <div class="langcloud" aria-label="Some of the supported languages">
-      <span class="hot">English</span><span class="hot">Русский</span><span class="hot">Deutsch</span><span class="hot">中文</span><span>Español</span><span>Français</span><span>Italiano</span><span>Português</span><span>Polski</span><span>Українська</span><span>Türkçe</span><span>日本語</span><span>한국어</span><span>Nederlands</span><span>Svenska</span><span>العربية</span><span>हिन्दी</span><span data-i18n="l.more">and about 90 more</span>
+    <h3 class="cloudh" data-i18n="l.cloud">Speak any of these. Write in any of these.</h3>
+    <div class="langcloud" translate="no">
+      <span class="hot">English</span><span class="hot">Русский</span><span class="hot">Deutsch</span><span class="hot">Español</span><span class="hot">Français</span><span class="hot">Italiano</span><span class="hot">Português</span><span class="hot">Polski</span><span>Українська</span><span>Nederlands</span><span>Svenska</span><span>Dansk</span><span>Norsk</span><span>Suomi</span><span>Türkçe</span><span>简体中文</span><span>繁體中文</span><span>日本語</span><span>한국어</span><span>العربية</span><span>עברית</span><span>हिन्दी</span><span>Bahasa Indonesia</span><span>Bahasa Melayu</span><span>Tiếng Việt</span><span>ไทย</span>
     </div>
   </div>
 </section>
 
 <section class="light" id="engines">
   <div class="wrap">
-    <h2 data-i18n="e.title">Pick the recognizer that fits you.</h2>
-    <p class="intro" data-i18n="e.intro">Everything below runs on your Mac. Install any of them from inside the app — sizes, memory and languages are shown before anything is downloaded. On long dictations Saidright recognizes finished phrases while you are still speaking.</p>
+    <h2 data-i18n="e.title">Small models. One job each.</h2>
+    <p class="intro" data-i18n="e.intro">They live inside the app: no Python, no other software, no key. You download the ones you want, and size and languages are shown before anything is downloaded. They were chosen to fit into 8 GB of memory.</p>
     <div class="grid3">
-      <div class="tile"><div class="big">≈0.5 s</div><p data-i18n="e.t1">from the end of a phrase to text with Whisper on an M-series Mac</p></div>
-      <div class="tile"><div class="big">≈0.1 s</div><p data-i18n="e.t2">with NVIDIA Parakeet for one-language modes</p></div>
-      <div class="tile"><div class="big" data-i18n="e.t3b">Up to 4×</div><p data-i18n="e.t3">shorter wait after long dictations, thanks to recognition while you speak</p></div>
+      <div class="tile"><div class="big" data-i18n="e.b1">0.1 s</div><p data-i18n="e.t1">from the end of a phrase to text at your cursor. Version 1.2 needed about half a second</p></div>
+      <div class="tile"><div class="big" data-i18n="e.b2">0.4 s</div><p data-i18n="e.t2">for a short sentence in another language</p></div>
+      <div class="tile"><div class="big" data-i18n="e.t3b">0.7 GB</div><p data-i18n="e.t3">of memory for listening, down from about 1.9 GB</p></div>
     </div>
     <div class="engines">
       <table>
-        <thead><tr><th data-i18n="e.h1">Recognizer</th><th data-i18n="e.h2">Per phrase</th><th data-i18n="e.h3">Word errors RU / EN / DE</th><th data-i18n="e.h4">Best for</th></tr></thead>
+        <thead><tr><th data-i18n="e.h1">Job</th><th data-i18n="e.h2">Model</th><th data-i18n="e.h3">After you stop</th><th data-i18n="e.h4">Download</th></tr></thead>
         <tbody>
-          <tr><td><b>Whisper large-v3-turbo</b></td><td>≈0.5 s</td><td>4.1 % / 3.6 % / 4.4 %</td><td data-i18n="e.r1">Mixed languages, Chinese, your own vocabulary</td></tr>
-          <tr><td><b>NVIDIA Parakeet TDT 0.6B v3</b></td><td>≈0.1 s</td><td>6.1 % / 4.3 % / 5.6 %</td><td data-i18n="e.r2">Speed, one language per recording (25 European languages)</td></tr>
-          <tr><td><b>Apple on-device</b></td><td data-i18n="e.fast">fast</td><td>—</td><td data-i18n="e.r3">No download; one language per mode (macOS 26+)</td></tr>
+          <tr><td><b data-i18n="e.j1">Hears you</b></td><td>GigaAM Multilingual v2</td><td data-i18n="e.s1">0.1 s</td><td data-i18n="e.d1">0.47 GB</td></tr>
+          <tr><td><b data-i18n="e.j2">Hears the other languages</b></td><td>Whisper large-v3-turbo</td><td data-i18n="e.s2">not measured</td><td data-i18n="e.d2">0.62 GB</td></tr>
+          <tr><td><b data-i18n="e.j3">Translates</b></td><td>Hy-MT3 1.8B</td><td data-i18n="e.s3">0.4 s</td><td data-i18n="e.d3">1.35 GB</td></tr>
+          <tr><td><b data-i18n="e.j4">Corrects and gives tips</b></td><td>Gemma 4 E2B</td><td data-i18n="e.s4">about 1 s</td><td data-i18n="e.d4">2.6 GB</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="note" data-i18n="e.note">Measured on 100 real-speech clips from the FLEURS dataset plus synthetic and mixed-language clips on an M4 Pro. Your voice and microphone will differ. Text editing, formatting and tips add the time of the text model you choose.</p>
+    <p class="note" data-i18n="e.note">Measured on an M4 Pro with short phrases and models already loaded; the first use after a start takes a few seconds longer. An M1 and an 8 GB Mac have not been measured yet. Word errors on 100 recordings of real speech, Saidright 2.0 against the Whisper of version 1.2: Russian 3.2 and 3.7 %, German 3.7 and 5.5 %, English 6.8 and 5.3 %. If you mostly dictate English, you can choose Whisper instead.</p>
   </div>
 </section>
 
@@ -534,7 +628,7 @@
     <p class="intro" data-i18n="t.intro">Private by design, open by choice. You can read every line of code that touches your words.</p>
     <div class="grid3">
       <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><h3 data-i18n="t1.t">On-device recognition</h3><p data-i18n="t1.p">Audio is recognized on your Mac and deleted afterwards unless you choose to keep it.</p></div>
-      <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><h3 data-i18n="t2.t">Text help on your terms</h3><p data-i18n="t2.p">Editing and tips use a model you pick: fully local through Ollama, a fast free cloud tier such as Groq, or your own key. “Local only” blocks every cloud request.</p></div>
+      <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><h3 data-i18n="t2.t">Text help on your terms</h3><p data-i18n="t2.p">Translation, editing and tips can run on your Mac, without internet. If you connect a cloud service with your own key, it receives the text of a dictation, never the audio. “Local only” blocks every cloud request.</p></div>
       <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18 3 12l6-6M15 6l6 6-6 6"/></svg><h3 data-i18n="t3.t">Open source, no tracking</h3><p data-i18n="t3.p">Apache 2.0. No account, no analytics, no telemetry. Keys stay in the macOS Keychain; every release lists its checksum.</p></div>
     </div>
   </div>
@@ -542,13 +636,13 @@
 
 <section class="install" id="install">
   <div class="wrap">
-    <h2 data-i18n="i.title">Ready in a minute.</h2>
+    <h2 data-i18n="i.title">Ready in four steps.</h2>
     <p class="intro" data-i18n="i.intro">Saidright is free and not notarized by Apple (that needs a yearly fee), so macOS asks you once to confirm that you trust it.</p>
     <ol class="steps">
       <li><h3 data-i18n="i1.t">Download</h3><p data-i18n-html="i1.p">Open <a href="#" data-download>Saidright.dmg</a> and drag Saidright into Applications.</p></li>
       <li><h3 data-i18n="i2.t">Open it once</h3><p data-i18n="i2.p">macOS says it can't verify the developer. Click Done, not Move to Trash.</p></li>
       <li><h3 data-i18n="i3.t">Allow it</h3><p data-i18n="i3.p">System Settings → Privacy & Security → Open Anyway. Once per version.</p></li>
-      <li><h3 data-i18n="i4.t">Follow the introduction</h3><p data-i18n="i4.p">Choose your languages and allow the microphone. Then tap right ⌘ anywhere and speak.</p></li>
+      <li><h3 data-i18n="i4.t">Follow the introduction</h3><p data-i18n="i4.p">Choose your languages, download the models and allow the microphone. Then tap right ⌘ anywhere and speak.</p></li>
     </ol>
     <div class="final">
       <a class="btn voice" href="#" data-download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16"/></svg><span data-i18n="hero.download">Download for Mac</span></a>
@@ -561,9 +655,10 @@
 <section class="faq" id="faq">
   <div class="wrap">
     <h2 data-i18n="q.title">Questions</h2>
-    <details><summary data-i18n="q1.q">Is it really free?</summary><p data-i18n="q1.a">Yes. Saidright is open source under the Apache 2.0 licence. Local recognition and local tips cost nothing. Only a cloud text service you connect yourself bills you directly.</p></details>
-    <details><summary data-i18n="q2.q">Does it need the internet?</summary><p data-i18n="q2.a">Only to download a recognizer once. After that, dictation works offline.</p></details>
-    <details><summary data-i18n="q3.q">How do I make a table by voice?</summary><p data-i18n="q3.a">Just ask for it: “I need a table with three columns: ChatGPT, Claude and Gemini”, then say the values row by row. With smart formatting on and a text model connected, it arrives as a Markdown table, ready for notes, documents and AI chats.</p></details>
+    <details><summary data-i18n="q1.q">Is it really free?</summary><p data-i18n="q1.a">Yes. Saidright is open source under the Apache 2.0 licence. Recognition, translation, corrections and tips on your Mac cost nothing. Only a cloud service you connect yourself may bill you.</p></details>
+    <details><summary data-i18n="q2.q">Does it need the internet?</summary><p data-i18n="q2.a">Only to download the models once. After that, dictation, translation and corrections work offline.</p></details>
+    <details><summary data-i18n="q7.q">How good is the translation?</summary><p data-i18n="q7.a">In our test it came slightly closer to human translations than the one built into macOS. It handles everyday messages well and still picks an odd word now and then. Names and idioms are worth a second look.</p></details>
+    <details><summary data-i18n="q3.q">How do I make a table by voice?</summary><p data-i18n="q3.a">Ask for it: “I need a table with three columns: ChatGPT, Claude and Gemini”, then say the values row by row. It works on your Mac, without a cloud service. “Make a list”, “first… second…” and “new paragraph” work too.</p></details>
     <details><summary data-i18n="q4.q">Which Macs are supported?</summary><p data-i18n="q4.a">Macs with Apple silicon (M1 or later) on macOS 14 or later. Intel Macs are not supported.</p></details>
     <details><summary data-i18n="q5.q">Why does macOS warn me?</summary><p data-i18n="q5.a">Apple's notarization requires a paid developer membership. This free version is signed but not notarized, so macOS asks you once to confirm it in Privacy & Security.</p></details>
     <details><summary data-i18n="q6.q">Does it score my accent?</summary><p data-i18n="q6.a">No. Tips only cover clear grammar and word-choice mistakes. A possible mishearing is labelled as such and never counted against you.</p></details>
@@ -574,7 +669,7 @@
 <footer>
   <div class="wrap">
     <div>Saidright · <span data-i18n="ft.licence">Open source, Apache 2.0</span> · <a href="#" data-repo-link>GitHub</a></div>
-    <div class="credits" data-i18n="ft.credits">Speech models: OpenAI Whisper (MIT) and NVIDIA Parakeet TDT 0.6B v3 (CC BY 4.0, © NVIDIA), downloaded on request and not part of the app. Built with MLX by Apple. Accuracy measured with Google FLEURS (CC BY 4.0). Typeface: Onest (SIL Open Font Licence). Saidright is not affiliated with Apple, OpenAI, NVIDIA, Google or Anthropic; product names are trademarks of their owners.</div>
+    <div class="credits" data-i18n="ft.credits">Models: GigaAM Multilingual v2 (MIT, Salute Developers), Whisper (MIT, OpenAI), Hy-MT3 (Apache 2.0, Tencent), Gemma 4 (Apache 2.0, Google), downloaded on request and not part of the app. Engines: transcribe.cpp and llama.cpp (MIT). Accuracy measured with Google FLEURS (CC BY 4.0). Typeface: Onest (SIL Open Font Licence). Saidright is not affiliated with these companies, Apple or Anthropic; product names are trademarks of their owners.</div>
   </div>
 </footer>
 
@@ -584,61 +679,61 @@
 
   // ---------------- Russian strings ----------------
   const ru = {
+    "nav.translate": "Перевод", "x.title": "Скажи на своём. Отправь на их языке.", "x.intro": "⌃⌥T открывает эту карточку поверх любого окна. Выбери два языка, скажи, нажми ещё раз, и перевод уже у курсора. Там же выбирается стиль: как сказано, дружески, по-деловому или промпт для ИИ. Попробуй.", "x.love": "Любимому человеку", "x.home": "Хозяину квартиры", "x.client": "Фрилансеру", "x.ai": "ИИ-ассистенту", "y.asSaid": "Как сказано", "y.casual": "Дружески", "y.business": "Деловой", "y.prompt": "Промпт", "x.note": "Это сохранённые ответы моделей из приложения, страница тебя не слушает. Маленькая модель иногда выбирает странное слово, поэтому важные письма перечитывай перед отправкой.", "x.chat": "Сообщения", "x.from": "Говорю", "x.to": "Получаю", "x.local": "Всё остаётся на этом Mac", "x.again": "Сказать", "l.cloud": "Говори на любом из них. Пиши на любом из них.", "e.b1": "0,1 с", "e.b2": "0,4 с", "e.j1": "Слышит тебя", "e.j2": "Слышит остальные языки", "e.j3": "Переводит", "e.j4": "Исправляет и подсказывает", "e.s1": "0,1 с", "e.s2": "не измеряли", "e.s3": "0,4 с", "e.s4": "около 1 с", "e.d1": "0,47 ГБ", "e.d2": "0,62 ГБ", "e.d3": "1,35 ГБ", "e.d4": "2,6 ГБ", "q7.q": "Насколько хорош перевод?", "q7.a": "В нашем тесте он оказался чуть ближе к переводам человека, чем встроенный в macOS. С обычными сообщениями справляется хорошо, но иногда выбирает странное слово. Имена и устойчивые выражения лучше перечитать.",
     "nav.design": "Дизайн", "nav.modes": "Режимы", "nav.structure": "Таблицы", "nav.languages": "Языки", "nav.trust": "Приватность", "nav.get": "Скачать",
     "hero.kicker": "Saidright для Mac · бесплатно и с открытым кодом",
-    "hero.title": "Говори свободно.",
-    "hero.lead": "Говори так, как получается. Слова появятся там, где ты печатаешь, — сообщением, промптом для ИИ, чек-листом или таблицей. Учишь язык? Короткая подсказка покажет одну ошибку, которую стоит исправить.",
-    "hero.download": "Скачать для Mac", "hero.tour": "Посмотреть в деле", "hero.fine": "Apple silicon, macOS 14 и новее. Без аккаунта и подписки.", "hero.youSay": "Ты говоришь",
+    "hero.title": "Говори на своём. <br>Пиши на любом.",
+    "hero.lead": "Нажми клавишу в любом приложении Mac и говори. Текст появится у курсора: чистый, на твоём языке, или сразу на языке того, кому ты пишешь. 25 языков, прямо на твоём Mac.",
+    "hero.download": "Скачать для Mac", "hero.tour": "Попробовать перевод", "hero.fine": "Apple silicon, macOS 14 и новее. Без аккаунта и подписки.", "hero.youSay": "Ты говоришь",
     "card.kind": "Aa  Грамматика", "card.why": "Говорят просто «I agree». Agree — уже глагол, am перед ним не нужен.", "card.more": "Почему?", "card.save": "В тренировку", "card.ok": "Понятно",
-    "thesis.title": "<span class=\"soft\">Перестань бояться несовершенства.</span> Дай речи свободу.",
-    "thesis.body": "Мы печатаем медленнее, чем думаем, и говорим свободнее, чем пишем. Saidright позволяет говорить как есть — с паузами, смесью языков и случайными ошибками — и возвращает чистый текст. С каждой фразой ты чуть лучше говоришь то, что имеешь в виду: людям и ИИ.",
+    "thesis.title": "<span class=\"soft\">Из-за чужого языка не нужно говорить меньше.</span> Скажи всё как есть.",
+    "thesis.body": "Ты думаешь, шутишь и любишь на своём языке. Saidright донесёт это до друга в Киото, хозяина квартиры в Мадриде и коллеги в Берлине прямо в том приложении, где вы уже переписываетесь. На своём языке твои слова станут чистым текстом. А если учишь новый, Saidright поможет сделать следующий шаг.",
     "d.title": "Самая утончённая диктовка на Mac.", "d.intro": "Маленькая капсула над Dock. Она дышит в такт голосу, переливается, пока думает, и спокойно отмечает готовность галочкой. Настрой её под себя — попробуй прямо здесь.",
     "d.state": "Состояние", "d.colours": "Цвета", "d.material": "Материал", "d.size": "Размер",
     "st.recording": "Запись", "st.processing": "Обработка", "st.done": "Готово", "st.error": "Ошибка",
     "sz.compact": "Компактная", "sz.regular": "Обычная", "sz.large": "Крупная",
-    "d.capT": "Каждая деталь — в живом предпросмотре", "d.cap": "Материал, палитра, размер, положение, движение и звуки — каждое изменение видно в предпросмотре до диктовки. Окна окрашены в фирменный индиго Saidright: воздушный днём и глубокий ночью.",
+    "d.capT": "Каждая деталь — в живом предпросмотре", "d.cap": "Материал, палитра, размер, место, движение и звуки: каждое изменение видно в предпросмотре ещё до диктовки. Само окно похоже на тёмный шёлк в индиго Saidright, который движется вместе с голосом, а в светлой теме становится воздушным.",
     "d.tint1": "Saidright", "d.tint2": "Системный",
     "m.title": "Одна клавиша. Режим на каждый случай.", "m.intro": "Режим решает, насколько можно менять твои слова и куда они попадут. Пользуйся нашими или создай свои — и переключайся мгновенно сочетанием ⌃⌥M, не покидая приложения.",
     "m.say": "Ты говоришь", "m.get": "Ты получаешь",
     "m.ownT": "Твои правила, твои режимы", "m.ownP": "Дай режиму имя, иконку, языки, распознаватель, степень правки и языковую помощь. Добавь свои инструкции — «всегда официально», «сохраняй мой сленг», «пиши для разработчика». Экспортируй режим и поделись с командой.",
-    "s.title": "Скажи список — получи чек-лист. Скажи таблицу — получи таблицу.", "s.intro": "Saidright слышит структуру в речи — задачи, перечисления, шаги, сравнения — и раскладывает её. Обычные фразы остаются фразами. В Заметки, Pages, Word и Почту приходит настоящая таблица, в мессенджеры и чаты ИИ — чистый текст. Ничего не добавляется и не теряется: каждое слово — твоё.",
+    "s.title": "Скажи список — получи чек-лист. Скажи таблицу — получи таблицу.", "s.intro": "Saidright слышит структуру в речи — задачи, перечисления, шаги, сравнения — и раскладывает её. Проси своими словами: всё встаёт на место сразу, в переводе тоже. Обычные фразы остаются фразами. В Заметки, Pages, Word и Почту приходит настоящая таблица, в мессенджеры и чаты ИИ — чистый текст. Ничего не добавляется и не теряется: каждое слово — твоё.",
     "s.aiT": "Говори с ИИ так, как думаешь", "s.aiP": "Режим «Промпт» превращает поток мыслей в ясный запрос: цель, шаги и ограничения по порядку. Модели отвечают лучше, когда им дают больше, а голосом дать больше быстрее всего.",
     "l.title": "Расти с каждой фразой.", "l.intro": "Пишешь коллеге по-английски? Сообщение уйдёт так, как ты сказал, а сразу после из капсулы вырастет маленькая карточка с одной поправкой, которую стоит знать. Без расписания уроков: твоя обычная работа становится практикой.",
     "l1.t": "Одна подсказка — как от друга", "l1.p": "Короткое объяснение на твоём языке и под твой уровень. Нажми «Почему?» — будут правило и пример.",
     "l2.t": "Из подсказок — в навыки", "l2.p": "«В тренировку» превращает поправку в карточку с интервальным повторением. Частые темы показывают, над чем поработать.",
-    "l3.t": "Смешивай языки посреди фразы", "l3.p": "Переключайся между языками на одном дыхании. Термины сохраняют написание, и ничего не переводится за твоей спиной.",
+    "l3.t": "Смешивай языки посреди фразы", "l3.p": "Русский и английский помещаются в одну фразу. Термины сохраняют написание, и ничего не переводится, пока ты не попросишь.",
     "l4.t": "Честно и без шума", "l4.p": "Правильные фразы ничего не получают. Если распознаватель мог тебя не расслышать, подсказка так и скажет — и это не засчитается как твоя ошибка.",
-    "l.more": "и ещё около 90",
-    "e.title": "Выбери распознаватель под себя.", "e.intro": "Всё ниже работает на твоём Mac. Любой ставится прямо из приложения — размер, память и языки видны до загрузки. На длинных диктовках Saidright распознаёт законченные фразы, пока ты ещё говоришь.",
-    "e.t1": "от конца фразы до текста с Whisper на Mac с чипом M", "e.t2": "с NVIDIA Parakeet для одноязычных режимов", "e.t3b": "До 4×", "e.t3": "короче ожидание после длинной диктовки — благодаря распознаванию на ходу",
-    "e.h1": "Распознаватель", "e.h2": "На фразу", "e.h3": "Ошибки в словах RU / EN / DE", "e.h4": "Лучше всего для",
-    "e.r1": "Смешанных языков, китайского, твоего словаря", "e.r2": "Скорости, одного языка в записи (25 европейских языков)", "e.r3": "Без загрузки; один язык на режим (macOS 26+)", "e.fast": "быстро",
-    "e.note": "Измерено на 100 записях живой речи из FLEURS, а также на синтетических и смешанных клипах, на M4 Pro. С твоим голосом и микрофоном цифры будут другими. Правка, оформление и подсказки добавляют время выбранной текстовой модели.",
+    "e.title": "Небольшие модели. У каждой своё дело.", "e.intro": "Они работают внутри приложения: без Python, других программ и ключей. Скачиваешь только нужные, размер и языки видны заранее. Модели выбраны так, чтобы хватало 8 ГБ памяти.",
+    "e.t1": "от конца фразы до текста у курсора. Версии 1.2 нужно было около полусекунды", "e.t2": "на короткую фразу на другом языке", "e.t3b": "0,7 ГБ", "e.t3": "памяти на распознавание, раньше было около 1,9 ГБ",
+    "e.h1": "Дело", "e.h2": "Модель", "e.h3": "После фразы", "e.h4": "Загрузка",
+    "e.note": "Измерено на M4 Pro с короткими фразами, когда модели уже загружены; первый раз после запуска нужно на несколько секунд больше. M1 и Mac с 8 ГБ мы ещё не измеряли. Ошибки в словах на 100 записях живой речи, Saidright 2.0 и Whisper из версии 1.2: русский 3,2 и 3,7 %, немецкий 3,7 и 5,5 %, английский 6,8 и 5,3 %. Если чаще диктуешь по-английски, можно выбрать Whisper.",
     "t.title": "Твой голос не покидает Mac.", "t.intro": "Приватно по устройству, открыто по выбору. Можно прочитать каждую строку кода, которая касается твоих слов.",
     "t1.t": "Распознавание на устройстве", "t1.p": "Звук распознаётся на Mac и удаляется после этого, если ты не решишь его сохранить.",
-    "t2.t": "Помощь с текстом — на твоих условиях", "t2.p": "Правка и подсказки используют выбранную тобой модель: полностью локально через Ollama, быстрый бесплатный облачный тариф вроде Groq или твой ключ. «Только на Mac» блокирует любые облачные запросы.",
+    "t2.t": "Помощь с текстом — на твоих условиях", "t2.p": "Перевод, правка и подсказки могут работать на твоём Mac без интернета. Если подключишь облачный сервис со своим ключом, он получит текст диктовки, но не звук. «Только на Mac» запрещает любые облачные запросы.",
     "t3.t": "Открытый код, без слежки", "t3.p": "Apache 2.0. Без аккаунта, аналитики и телеметрии. Ключи — в Связке ключей macOS; у каждого релиза есть контрольная сумма.",
-    "i.title": "Готово за минуту.", "i.intro": "Saidright бесплатный и не заверен Apple (это стоит денег каждый год), поэтому macOS один раз попросит подтвердить, что ты ему доверяешь.",
+    "i.title": "Четыре шага, и готово.", "i.intro": "Saidright бесплатный и не заверен Apple (это стоит денег каждый год), поэтому macOS один раз попросит подтвердить, что ты ему доверяешь.",
     "i1.t": "Скачай", "i1.p": "Открой <a href=\"#\" data-download>Saidright.dmg</a> и перетащи Saidright в «Программы».",
     "i2.t": "Открой один раз", "i2.p": "macOS скажет, что не может проверить разработчика. Нажми «Готово», не «В Корзину».",
     "i3.t": "Разреши", "i3.p": "Системные настройки → Конфиденциальность и безопасность → «Всё равно открыть». Один раз на версию.",
-    "i4.t": "Пройди знакомство", "i4.p": "Выбери языки и разреши микрофон. Потом нажимай правый ⌘ где угодно и говори.",
+    "i4.t": "Пройди знакомство", "i4.p": "Выбери языки, скачай модели и разреши микрофон. Потом нажимай правый ⌘ где угодно и говори.",
     "i.source": "Исходный код", "i.note": "Хочешь собрать сам? <code>swift test && scripts/build-app.sh</code>",
     "q.title": "Вопросы",
-    "q1.q": "Это правда бесплатно?", "q1.a": "Да. Saidright — открытый проект под лицензией Apache 2.0. Локальное распознавание и локальные подсказки ничего не стоят. Платить придётся только облачному сервису, если ты сам его подключишь.",
-    "q2.q": "Нужен ли интернет?", "q2.a": "Только чтобы один раз скачать распознаватель. Дальше диктовка работает без сети.",
-    "q3.q": "Как сделать таблицу голосом?", "q3.a": "Просто попроси: «Нужна таблица с тремя столбцами: ChatGPT, Claude и Gemini», а потом продиктуй значения по строкам. С включённым умным оформлением и подключённой текстовой моделью получится таблица Markdown — для заметок, документов и чатов с ИИ.",
+    "q1.q": "Это правда бесплатно?", "q1.a": "Да. У Saidright открытый код и лицензия Apache 2.0. Распознавание, перевод, правка и подсказки на твоём Mac ничего не стоят. Платить может понадобиться только облачному сервису, если ты сам его подключишь.",
+    "q2.q": "Нужен ли интернет?", "q2.a": "Только чтобы один раз скачать модели. Дальше диктовка, перевод и правка работают без сети.",
+    "q3.q": "Как сделать таблицу голосом?", "q3.a": "Попроси: «Нужна таблица с тремя столбцами: ChatGPT, Claude и Gemini», а потом продиктуй значения по строкам. Это работает прямо на Mac, без облака. Так же понимаются «сделай список», «первое… второе…» и «новый абзац».",
     "q4.q": "Какие Mac поддерживаются?", "q4.a": "Mac на Apple silicon (M1 и новее) с macOS 14 и новее. Mac на Intel не поддерживаются.",
     "q5.q": "Почему macOS предупреждает?", "q5.a": "Заверение у Apple требует платного аккаунта разработчика. Эта бесплатная версия подписана, но не заверена, поэтому macOS один раз просит подтвердить её в «Конфиденциальность и безопасность».",
     "q6.q": "Оценивает ли он мой акцент?", "q6.a": "Нет. Подсказки касаются только явных ошибок грамматики и выбора слов. Возможная ошибка распознавания помечается отдельно и не считается твоей.",
     "ft.licence": "Открытый код, Apache 2.0",
-    "ft.credits": "Модели речи: OpenAI Whisper (MIT) и NVIDIA Parakeet TDT 0.6B v3 (CC BY 4.0, © NVIDIA), скачиваются по запросу и не входят в приложение. Построено на MLX от Apple. Точность измерена на Google FLEURS (CC BY 4.0). Шрифт: Onest (SIL Open Font Licence). Saidright не связан с Apple, OpenAI, NVIDIA, Google или Anthropic; названия продуктов — товарные знаки их владельцев."
+    "ft.credits": "Модели: GigaAM Multilingual v2 (MIT, Salute Developers), Whisper (MIT, OpenAI), Hy-MT3 (Apache 2.0, Tencent), Gemma 4 (Apache 2.0, Google), скачиваются по запросу и не входят в приложение. Движки: transcribe.cpp и llama.cpp (MIT). Точность измерена на Google FLEURS (CC BY 4.0). Шрифт: Onest (SIL Open Font Licence). Saidright не связан с этими компаниями, Apple и Anthropic; названия продуктов принадлежат их владельцам."
   };
 
   // ---------------- Demo content per language ----------------
   const content = {
     en: {
       hero: [
+        { mode: "Translation", key: "⌃⌥T", app: "Maria, Madrid", said: "hi Maria I'll be in Madrid on Friday will you show me the city", html: "<p lang=\"es\">¡Hola, María! Estaré en Madrid el viernes. ¿Me enseñarás la ciudad?</p>" },
         { mode: "Message", app: "Messages", said: "uh hi Anna so the report will be ready by six tonight I'll send it right after", html: "<p>Hi Anna, the report will be ready by 6 tonight. I'll send it right after.</p>" },
         { mode: "Message", app: "Slack", said: "tomorrow please call the client update the price list and send the invoice", html: "<p>Tomorrow, please:</p><ul><li>Call the client</li><li>Update the price list</li><li>Send the invoice</li></ul>" },
         { mode: "Message", app: "Notes", said: "I need a table with three columns ChatGPT Claude and Gemini speed fast medium fast price twenty dollars each", html: "<table><tr><th></th><th>ChatGPT</th><th>Claude</th><th>Gemini</th></tr><tr><td>Speed</td><td>Fast</td><td>Medium</td><td>Fast</td></tr><tr><td>Price</td><td>$20</td><td>$20</td><td>$20</td></tr></table>" },
@@ -647,8 +742,8 @@
       modes: [
         { id: "message", name: "Message", icon: "bubble", say: "so <em>um</em> the meeting moved to wednesday <em>no wait</em> thursday at three can you bring the slides", get: "<p>The meeting moved to Thursday at 3. Can you bring the slides?</p>", desc: "For chats and email: punctuation, capitals and filler words cleaned up. Your words and your tone stay yours." },
         { id: "prompt", name: "Prompt", icon: "cursor", say: "write me a landing page for a coffee shop <em>like</em> warm colours mobile first and <em>uh</em> keep it under one page and add a menu section", get: "<p>Create a landing page for a coffee shop.</p><ul><li>Warm colours</li><li>Mobile first</li><li>Fits on one page</li><li>Includes a menu section</li></ul>", desc: "For ChatGPT, Claude, Gemini or Cursor: a rambling thought becomes a clear request with the requirements laid out." },
-        { id: "original", name: "Original", icon: "wave", say: "I think we should ship it on Friday", get: "<p>I think we should ship it on Friday.</p>", desc: "Exactly what you said, recognized on your Mac. No text model involved — the fastest and most private mode." },
-        { id: "practice", name: "Practice", icon: "cap", say: "yesterday I go to the shop and buy a new microphone", get: "<p>Yesterday I go to the shop and buy a new microphone.</p><p style=\"color:#8A8778;font-size:15px\">Tip: <s>go … buy</s> → <b style=\"color:#1A1F36\">went … bought</b> — the past needs the past tense.</p>", desc: "Speak a language you're learning and keep your text as it was — with a tip on the one thing worth fixing." }
+        { id: "original", name: "Original", icon: "wave", say: "I think we should ship it on Friday", get: "<p>I think we should ship it on Friday.</p>", desc: "Exactly what you said, recognized on your Mac. No text model involved: the fastest mode." },
+        { id: "practice", name: "Practice", icon: "cap", say: "yesterday I go to the shop and buy a new microphone", get: "<p>Yesterday I go to the shop and buy a new microphone.</p><p style=\"color:#67645A;font-size:15px\">Tip: <s>go … buy</s> → <b style=\"color:#1A1F36\">went … bought</b> — the past needs the past tense.</p>", desc: "Speak a language you're learning and keep your text as it was — with a tip on the one thing worth fixing." }
       ],
       examples: [
         { who: "To a colleague", said: "Hey, before Friday please finish the slides, check the numbers with finance and book the room.", html: "<p>Hey, before Friday please:</p><ul><li>Finish the slides</li><li>Check the numbers with finance</li><li>Book the room</li></ul>" },
@@ -658,6 +753,7 @@
     },
     ru: {
       hero: [
+        { mode: "Перевод", key: "⌃⌥T", app: "Мария, Мадрид", said: "привет Мария я буду в Мадриде в пятницу покажешь город", html: "<p lang=\"es\">¡Hola, María! Estaré en Madrid el viernes. ¿Me enseñarás la ciudad?</p>" },
         { mode: "Сообщение", app: "Telegram", said: "э привет Аня короче отчёт будет готов к шести вечера сразу пришлю", html: "<p>Привет, Аня! Отчёт будет готов к 6 вечера, сразу пришлю.</p>" },
         { mode: "Сообщение", app: "Slack", said: "завтра пожалуйста позвони клиенту обнови прайс и отправь счёт", html: "<p>Завтра, пожалуйста:</p><ul><li>Позвони клиенту</li><li>Обнови прайс</li><li>Отправь счёт</li></ul>" },
         { mode: "Сообщение", app: "Заметки", said: "нужна таблица с тремя столбцами ChatGPT Claude и Gemini скорость высокая средняя высокая цена у всех двадцать долларов", html: "<table><tr><th></th><th>ChatGPT</th><th>Claude</th><th>Gemini</th></tr><tr><td>Скорость</td><td>Высокая</td><td>Средняя</td><td>Высокая</td></tr><tr><td>Цена</td><td>$20</td><td>$20</td><td>$20</td></tr></table>" },
@@ -666,8 +762,8 @@
       modes: [
         { id: "message", name: "Сообщение", icon: "bubble", say: "короче <em>э-э</em> созвон переносится на среду <em>а нет</em> на четверг в три захвати пожалуйста презентацию", get: "<p>Созвон переносится на четверг в 15:00. Захвати, пожалуйста, презентацию.</p>", desc: "Для чатов и почты: пунктуация, заглавные буквы и слова-паразиты. Твои слова и твой тон остаются твоими." },
         { id: "prompt", name: "Промпт", icon: "cursor", say: "сделай лендинг для кофейни <em>ну</em> тёплые цвета сначала под телефон <em>э</em> чтобы влезал в один экран и добавь раздел с меню", get: "<p>Создай лендинг для кофейни.</p><ul><li>Тёплые цвета</li><li>Сначала мобильная версия</li><li>Помещается на один экран</li><li>Есть раздел с меню</li></ul>", desc: "Для ChatGPT, Claude, Gemini или Cursor: поток мыслей становится ясным запросом, требования — по пунктам." },
-        { id: "original", name: "Как сказано", icon: "wave", say: "думаю выпускаем в пятницу", get: "<p>Думаю, выпускаем в пятницу.</p>", desc: "Ровно то, что ты сказал, распознанное на Mac. Без текстовой модели — самый быстрый и самый приватный режим." },
-        { id: "practice", name: "Практика", icon: "cap", say: "yesterday I go to the shop and buy a new microphone", get: "<p>Yesterday I go to the shop and buy a new microphone.</p><p style=\"color:#8A8778;font-size:15px\">Подсказка: <s>go … buy</s> → <b style=\"color:#1A1F36\">went … bought</b> — о прошлом говорят в прошедшем времени.</p>", desc: "Говори на языке, который учишь: текст остаётся как был, а подсказка покажет одну вещь, которую стоит исправить." }
+        { id: "original", name: "Как сказано", icon: "wave", say: "думаю выпускаем в пятницу", get: "<p>Думаю, выпускаем в пятницу.</p>", desc: "Ровно то, что ты сказал, распознанное на Mac. Без текстовой модели: самый быстрый режим." },
+        { id: "practice", name: "Практика", icon: "cap", say: "yesterday I go to the shop and buy a new microphone", get: "<p>Yesterday I go to the shop and buy a new microphone.</p><p style=\"color:#67645A;font-size:15px\">Подсказка: <s>go … buy</s> → <b style=\"color:#1A1F36\">went … bought</b> — о прошлом говорят в прошедшем времени.</p>", desc: "Говори на языке, который учишь: текст остаётся как был, а подсказка покажет одну вещь, которую стоит исправить." }
       ],
       examples: [
         { who: "Коллеге", said: "Привет, до пятницы, пожалуйста, доделай слайды, сверь цифры с финансами и забронируй переговорку.", html: "<p>Привет! До пятницы, пожалуйста:</p><ul><li>Доделай слайды</li><li>Сверь цифры с финансами</li><li>Забронируй переговорку</li></ul>" },
@@ -676,6 +772,12 @@
       ]
     }
   };
+
+  // Real output of the translation model in the app, saved for this page.
+  const PAIRS = {"love":{"ru":{"ru":"Я скучаю по тебе. Приезжай, когда сможешь, я буду ждать.","en":"I miss you. Come when you can; I'll be waiting.","es":"Te echo de menos. Ven cuando puedas, yo te esperaré.","de":"Ich vermisse dich. Komm, wenn du kannst, ich werde warten.","zh":"我想你了。有空就来，我会等你。","ja":"あなたが恋しいよ。できるときに来てね、待ってるから。"},"en":{"en":"I miss you. Come whenever you can, I'll be waiting.","ru":"Я скучаю по тебе. Приходи, когда сможешь, я буду ждать.","es":"Te extraño. Ven cuando puedas, estaré esperándote.","de":"Ich vermisse dich. Komm, wann immer du kannst, ich werde warten.","zh":"我想你。随时来都行，我会等你。","ja":"会いたいよ。できるときはいつでも来て、待ってるから。"},"es":{"es":"Te echo de menos. Ven cuando puedas, te estaré esperando.","ru":"Я буду скучать по тебе. Приходи, когда сможешь, я буду ждать тебя.","en":"I miss you. Come when you can; I'll be waiting for you.","de":"Ich vermisse dich. Komm, wann du kannst, ich werde auf dich warten.","zh":"我会想念你的。有空就来吧，我会等你。","ja":"君の声が恋しいよ。できるときに来てくれ、待ってるから。"},"de":{"de":"Ich vermisse dich. Komm, wann immer du kannst, ich warte auf dich.","ru":"Я скучаю по тебе. Приходи, когда сможешь, я буду ждать тебя.","en":"I miss you. Come whenever you can, I’ll wait for you.","es":"Te extraño. Ven cuando puedas, te estaré esperando.","zh":"我想你。随时来吧，我会等你。","ja":"寂しいよ。いつでも来て、私は待ってるから。"},"zh":{"zh":"我想你了。你什么时候能来就来，我等你。","ru":"Я скучаю по тебе. Когда сможешь прийти — приходи, я буду ждать.","en":"I miss you. Come whenever you can—I'll wait for you.","es":"Te echaba de menos. Ven cuando puedas, te espero.","de":"Ich habe dich vermisst. Komm einfach, wann du kannst, ich warte auf dich.","ja":"会いたかったよ。いつ来てもいいから、待ってるから。"},"ja":{"ja":"会いたいよ。来られるときに来てね、待ってるから。","ru":"Хочу с тобой встретиться. Приходи, когда сможешь, я буду ждать.","en":"I want to see you. Come when you can, okay—I'll be waiting.","es":"Me gustaría verte. Ven cuando puedas, ya te estaré esperando.","de":"Ich will dich sehen. Komm, wenn du kommen kannst, ich warte auf dich.","zh":"好想见你啊。等你来的时候就过来吧，我会在那儿等的。"}},"home":{"ru":{"ru":"В квартире уже два дня нет горячей воды. Когда к нам сможет прийти мастер?","en":"There has already been no hot water in the apartment for two days. When will the technician be able to come to us?","es":"En el apartamento ya hacen dos días que no hay agua caliente. ¿Cuándo podrá venir el técnico?","de":"In der Wohnung gibt es seit zwei Tagen kein warmes Wasser. Wann kann der Techniker zu uns kommen?","zh":"公寓已经两天没有热水了。师傅什么时候能来我们这儿？","ja":"アパートではもう2日間、お湯が使えない状態だ。技術者はいつ私たちのところに来てくれるのだろうか？"},"en":{"en":"There has been no hot water in the flat for two days. When can a plumber come?","ru":"В квартире уже два дня нет горячей воды. Когда придет сантехник?","es":"Desde hace dos días no hay agua caliente en el piso. ¿Cuándo podrá venir un fontanero?","de":"Seit zwei Tagen gibt es im Apartment kein heißes Wasser. Wann kann ein Klempner kommen?","zh":"公寓已经两天没有热水了。水管工什么时候能来？","ja":"このアパートでは2日間、お湯が出ていません。配管工はいつ来てくれるのでしょうか？"},"es":{"es":"Llevamos dos días sin agua caliente en el piso. ¿Cuándo puede venir un fontanero?","ru":"У нас уже два дня нет горячей воды на кухне. Когда может прийти сантехник?","en":"We haven't had hot water in the apartment for two days. When can a plumber come?","de":"Wir haben seit zwei Tagen kein heißes Wasser im Haus. Wann kann ein Sanitärbetreuer kommen?","zh":"我们已经两天没有热水了，一直没用。水管工什么时候能来？","ja":"2日間も部屋でお湯が使えない状態だ。配管工はいつ来てくれるんだろう？"},"de":{"de":"Wir haben in der Wohnung seit zwei Tagen kein warmes Wasser. Wann kann ein Klempner kommen?","ru":"У нас в квартире уже два дня нет горячей воды. Когда сможет прийти сантехник?","en":"We haven't had hot water in the apartment for two days. When can a plumber come?","es":"Hace dos días que no tenemos agua caliente en el apartamento. ¿Cuándo podrá venir un fontanero?","zh":"我们已经在公寓里两天都没有热水了。水管工什么时候能来？","ja":"このアパートでは2日間、お湯が出ていません。配管工はいつ来てくれるのでしょうか？"},"zh":{"zh":"公寓里已经两天没有热水了。水管工什么时候能来？","ru":"В квартире уже два дня нет горячей воды. Когда придет сантехник?","en":"There has been no hot water in the apartment for two days. When will the plumbers come?","es":"En el apartamento ya hacía dos días que no había agua caliente. ¿Cuándo llegará el fontanero?","de":"Im Apartment gibt es seit zwei Tagen kein heißes Wasser mehr. Wann kommt der Rohrleger?","ja":"アパートではもう2日間お湯が出ていない。配管工はいつ来るんだろう？"},"ja":{"ja":"部屋のお湯が二日間出ません。水道屋さんはいつ来られますか？","ru":"В ванной не течет горячая вода уже два дня. Когда придет сантехник?","en":"The hot water in the room hasn't been coming for two days. When will the plumber come?","es":"No sale agua caliente del baño desde hace dos días. ¿Cuándo podrá venir el fontanero?","de":"Im Zimmer kommt seit zwei Tagen kein Wasser. Wann kommt der Wasserbauer?","zh":"房间里的热水已经两天没出来了。水管工什么时候能来？"}},"client":{"ru":{"ru":"Слушай, я посмотрел твою смету, 1200 за монтаж видео это прям дорого. Сможешь сделать за 900? И скажи, когда сможешь начать.","en":"Listen, I've looked at your estimate—1,200 for video editing is quite expensive. Can you do it for 900? And tell me when you'll be able to start.","es":"Escucha, he revisado tu presupuesto: 1200 por montaje de videos es realmente caro. ¿Podrías hacerlo por 900? Y dime cuándo podrás empezar.","de":"Hör zu, ich habe deinen Kostenvoranschlag gesehen – 1200 für die Videomontage sind wirklich teuer. Kannst du das für 900 machen? Und sag mir, wann du anfangen kannst.","zh":"听着，我看了你的预算，1200元做视频剪辑真的挺贵。你能花900元完成吗？也告诉我什么时候能开始。","ja":"聞いて、君の見積もりを見たよ。動画編集で1200はかなり高いね。900でやってくれる？それと、いつ始められるか教えて。"},"en":{"en":"Hey, I looked at your estimate, 1200 for the video editing is way too much. Could you do it for 900? And tell me when you can start.","ru":"Привет, я посмотрел твой расчёт — 1200 за видеомонтаж слишком высокая цена. Можешь сделать это за 900? И скажи, когда сможешь начать.","es":"Hola, vi tu estimación: 1200 por la edición de video es demasiado caro. ¿Podrías hacerlo por 900? Y dime cuándo puedes empezar.","de":"Hallo, ich habe deine Schätzung gesehen – 1200 für die Videobearbeitung ist viel zu teuer. Könntest du das für 900 machen? Und sag mir, wann du anfangen kannst.","zh":"你好，我看了你的报价，视频编辑要1200元实在太高了。你能把价格降到900元吗？还有告诉我你什么时候能开始。","ja":"ご覧いただいた見積もりでは、動画編集の費用が1200はかなり高すぎます。900でお願いできますか？それと、いつから始められるか教えてください。"},"es":{"es":"He mirado tu presupuesto y 1200 por la edición es demasiado. ¿Puedes hacerlo por 900? Y dime cuándo puedes empezar.","ru":"Я посмотрел твой бюджет, и 1200 за редактирование — это слишком много. Можешь сделать это за 900? И скажи, когда сможешь начать.","en":"I checked your budget, and 1,200 for the edition is too much. Can you do it for 900? And tell me when you can start.","de":"Ich habe deinen Kostenvoranschlag gesehen, 1200 für die Bearbeitung sind zu viel. Kannst du das für 900 machen? Und sag mir, wann du anfangen kannst.","zh":"我看了你的预算，编辑费用1200太贵了。你能降到900吗？还有告诉我你什么时候能开始。","ja":"予算を見たけど、編集に1200は高すぎる。900でやってもらえますか？それと、いつ始められるか教えてください。"},"de":{"de":"Ich hab mir dein Angebot angeschaut, 1200 für den Schnitt ist echt zu viel. Geht das für 900? Und sag mir, wann du anfangen kannst.","ru":"Я посмотрел твое предложение — 1200 за резку действительно слишком много. Можно ли это сделать за 900? И скажи мне, когда ты сможешь начать.","en":"I've looked at your offer; 1,200 for the cut is really too much. Is it possible for 900? And tell me when you can start.","es":"He visto tu oferta, 1200 por el corte es realmente demasiado. ¿Se puede hacer por 900? Y dime cuándo puedes empezar.","zh":"我看了你的报价，1200元做剪辑真的太贵了。900元可以吗？还有告诉我你什么时候能开始。","ja":"私はあなたの提案を見ましたが、1200円で切るのは本当に高すぎます。900円なら可能ですか？それと、いつ始められるか教えてください。"},"zh":{"zh":"我看了你的报价，剪辑要1200，太贵了。900能做吗？还有，告诉我你什么时候能开始。","ru":"Я посмотрел твой прайс — монтаж обойдется в 1200, это слишком дорого. Можно сделать за 900? И ещё, скажи мне, когда ты сможешь начать.","en":"I reviewed your quote; editing will cost 1200, which is too expensive. Is 900 possible? Also, let me know when you can start.","es":"He visto tu cotización: el montaje cuesta 1200, que es muy caro. ¿Se puede hacer por 900? Además, dime cuándo podrás empezar.","de":"Ich habe deinen Preis gesehen, die Bearbeitung kostet 1200 – das ist zu teuer. Ist 900 machbar? Und sag mir bitte, wann du mit der Arbeit beginnen kannst.","ja":"見積もりを見たけど、編集は1200だよ、高すぎるね。900で対応できる？それと、いつから始められるか教えてくれ。"},"ja":{"ja":"見積もりを見たけど、編集に1200は高すぎるよ。900でできる？あと、いつ始められるか教えて。","ru":"Я посмотрел смету, но 1200 для редактирования слишком высоко. Можно ли сделать за 900? Кроме того, сообщи, когда можно начать.","en":"I checked the quote, but 1200 is way too high for editing. Is 900 possible? Also, let me know when you can start.","es":"He visto el presupuesto, pero 1200 es demasiado alto para la edición. ¿Se puede hacer con 900? Además, dime cuándo podrás empezar.","de":"Ich habe mir die Kostenvoranschläge angesehen, aber 1200 für die Bearbeitung ist zu hoch. Ist das mit 900 machbar? Und sag mir bitte, wann es starten kann.","zh":"我看了报价，1200对于编辑来说太高了。900能办到吗？另外，请告诉我什么时候可以开始。"}},"ai":{"ru":{"ru":"Сделай лендинг для кофейни, тёплые цвета, сначала мобильная версия, обязательно меню и карту, и не больше одной страницы.","en":"Create a landing page for the coffee shop—warm colors; first focus on the mobile version; include a menu and map, and keep it on one page only.","es":"Crea un sitio web para una cafetería, colores cálidos, primero la versión móvil, incluye obligatoriamente menú y mapa, y no más de una página.","de":"Erstelle einen Landingpage für eine Kaffeerie mit warmen Farben; zunächst die mobile Version, unbedingt Menü und Karte, und maximal eine Seite.","zh":"为咖啡店制作一个落地页，采用温馨色调，首先制作移动端版本，必须包含菜单和地图，且页面不超过一页。","ja":"コーヒーショップ用のランディングページを作成してください。温かみのある色調で、まずはモバイル版から。必ずメニューと地図も含め、1ページに収めるようにしてください。"},"en":{"en":"Build a landing page for a coffee shop, warm colours, mobile first, definitely a menu and a map, and no more than one page.","ru":"Создайте страницу лендинга для кофейни: теплые цвета, мобильный первый приоритет, обязательно меню и карта, и не более одной страницы.","es":"Crear una página de destino para una cafetería: colores cálidos, diseño centrado en el móvil, definitivamente con menú y mapa, y no más de una página.","de":"Eine Landingpage für ein Café mit warmen Farben, Mobile-First-Ansatz, definitiv Menü und Karte, und maximal eine Seite.","zh":"为咖啡店制作落地页，采用暖色调，以移动端优先设计，必须包含菜单和地图，且页面不超过一页。","ja":"コーヒーショップのランディングページを作成しよう。温かみのある色調、モバイルファースト、必ずメニューと地図を用意し、1ページ以内に収める。"},"es":{"es":"Hazme una página para una cafetería, colores cálidos, primero la versión móvil, con menú y mapa sí o sí, y que no pase de una página.","ru":"Создай для кофейни страницу: теплые цвета. Сначала мобильная версия — с меню и картой обязательно, и чтобы она не превышала одной страницы.","en":"Create a page for a coffee shop—warm colors. First, the mobile version, with a menu and a map, absolutely required, and it should be no more than one page.","de":"Erstelle eine Seite für einen Café – warme Farben – zuerst die mobile Version, mit Menü und Karten, unbedingt, und dass sie nicht länger als eine Seite ist.","zh":"为你制作一家咖啡馆的页面，使用暖色调，首先推出移动端版本，包含菜单和地图，必须包含，且页面不要超过一页。","ja":"カフェ用のページを作成してください。温かみのある色を使用し、まずはモバイル版から始め、メニューと地図を必ず含めて、1ページに収めるようにしてください。"},"de":{"de":"Mach mir eine Landingpage für ein Café, warme Farben, zuerst die mobile Version, auf jeden Fall mit Speisekarte und Stadtplan, und höchstens eine Seite.","ru":"Создай для кафе страницу лендинга: теплые цвета, сначала мобильная версия, обязательно с меню блюд и планом города, и не более одной страницы.","en":"Create a landing page for a café featuring warm colors; start with the mobile version, and it must include a menu and a map of the city—at most one page.","es":"Crea una página de aterrizaje para un café, colores cálidos, primero la versión móvil, sin duda con menú y plano de la ciudad, y como máximo una página.","zh":"为你制作一家咖啡馆的落地页，使用暖色调，首先推出移动端版本，务必包含菜单和地图，最多一页。","ja":"カフェ用のランディングページを作成してください。温かみのある色調で、まずモバイル版から制作し、必ずメニューと地図を含め、最大でも1ページに収めるようにしてください。"},"zh":{"zh":"帮我做一个咖啡馆的落地页，用暖色调，先做手机版，一定要有菜单和地图，不要超过一页。","ru":"Помоги мне создать лендинг кофейни в теплых тонах; сначала сделаем версию для мобильного устройства, обязательно должны быть меню и карта — не более одной страницы.","en":"Help me create a coffee shop landing page in warm tones; start with the mobile version, it must include a menu and a map, and it should not exceed one page.","es":"Haz una página de presentación para un café con colores cálidos; primero haz la versión para móvil, debe incluir menú y mapa, y no debe superar una página.","de":"Ich helfe dir, eine Landingpage für ein Café zu erstellen – in warmen Farbtönen. Zuerst erstelle ich die Version für Handys; sie muss unbedingt ein Menü und eine Karte enthalten, und sie darf nicht mehr als eine Seite sein.","ja":"コーヒーショップのランディングページを作成してほしいです。暖色系で、まずはスマホ版から作ります。必ずメニューと地図を含め、1ページを超えないようにしてください。"},"ja":{"ja":"カフェのランディングページを作って。暖かい色で、まずスマホ版、メニューと地図は必ず入れて、1ページ以内で。","ru":"Создай страницу лендинга для кафе. В теплых цветах, сначала версия для смартфона, обязательно включи меню и карту, в рамках одной страницы.","en":"Create a landing page for the café. Use warm colors, first create the mobile version, and include the menu and map—make sure both are included—within one page.","es":"Crea la página de lanzamiento del café. Con colores cálidos, primero la versión para móvil, asegúrate de incluir menú y mapa, en un máximo de una página.","de":"Erstelle die Landingpage für das Café. In warmen Farben, zuerst die Version für Smartphones, mit Menü und Karte unbedingt enthalten, innerhalb einer Seite.","zh":"制作一份咖啡店的落地页吧。用温暖的色调，首先做手机版，菜单和地图一定要包含进去，在一页以内就好。"}}};
+  // The same dictations in the other styles, by target language: answers of the editing model in the app.
+  // Where it had none that passed the checks, the app gives the plain translation, and so does this page.
+  const STYLED = {"love":{"ru":{"casual":"Я скучаю по тебе. Приходи, когда сможешь, я буду ждать.","prompt":"Я скучаю по тебе. Приходи, когда сможешь, я буду ждать."},"en":{"business":"I miss you. Come when you can; I will be waiting for you.","casual":"I miss you. Come when you can, I will be waiting.","prompt":"I miss you. Come when you can. I will be waiting."},"es":{"casual":"Te extraño. Ven cuando puedas, te estaré esperando.","prompt":"Te extraño. Te estaré esperando. Ven cuando puedas."},"de":{"business":"Ich vermisse Sie. Kommen Sie, wenn Sie können, ich werde Sie erwarten.","casual":"Ich vermisse dich. Komm, wenn du kannst, ich warte.","prompt":"Ich vermisse dich. Komm, wenn du kannst. Ich werde warten."},"zh":{"business":"我非常想念您。您有空的时候过来吧，我会等着您的。","casual":"我好想你。你什么时候有空来，我等着你。","prompt":"我思念你。你什么时候能来。\n\n- 我会在那里等你"},"ja":{"business":"お会いできるのを楽しみにしております。ご都合のよろしい時に来てください。","casual":"会いたい。時間がある時に来てね。待ってるよ。","prompt":"私はあなたを恋しく思っています。都合の良い時に来てください。"}},"home":{"ru":{"business":"В квартире нет горячей воды уже два дня. Просим сообщить, когда может приехать сантехник.","casual":"В квартире два дня нет горячей воды. Когда может прийти сантехник?","prompt":"В квартире два дня нет горячей воды. Когда может прийти сантехник?"},"en":{"business":"We have not had hot water in the apartment for two days. When will a technician be able to come to us?","casual":"There has been no hot water in the apartment for two days. When can a repairman come to us?","prompt":"There has been no hot water in the apartment for two days. When will the technician be able to come to us?"},"es":{"business":"No hay agua caliente en el apartamento desde hace dos días. ¿Cuándo podrá venir el técnico?","casual":"En el apartamento no hay agua caliente desde hace dos días. ¿Cuándo podrá venir el técnico?","prompt":"En el apartamento no hay agua caliente desde hace dos días. ¿Cuándo podrá venir el técnico?"},"de":{"business":"Wir haben seit zwei Tagen kein warmes Wasser in der Wohnung. Wann kann ein Klempner vorbeikommen?","casual":"Wir haben zwei Tage kein warmes Wasser in der Wohnung. Wann kann ein Klempner kommen?","prompt":"Wir haben zwei Tage kein warmes Wasser in der Wohnung. Wann kann ein Klempner kommen?"},"zh":{"business":"我们已经两天没有热水了，请问什么时候可以安排水管工上门？","casual":"我们这层已经两天没热水了。什么时候能来个水管工？","prompt":"我们公寓已经两天没有热水了。什么时候可以来水管工？"},"ja":{"business":"現在、2日間お湯が届いておりません。いつ技術者がお伺いできますでしょうか？","casual":"アパートに2日間お湯がない。いつ修理の人が来られるかな？","prompt":"2日間、部屋に温水がない。配管工はいつ来られますか？"}},"client":{"ru":{"business":"Я рассмотрел ваш расчет, и стоимость видеомонтажа в 1200 кажется нам завышенной. Не могли бы вы выполнить эту работу за 900? И сообщите, когда вы сможете приступить к работе.","casual":"Привет, я посмотрел твою смету, 1200 за видеомонтаж слишком много. Можешь сделать за 900? И скажи, когда сможешь начать.","prompt":"Я посмотрел вашу смету. 1200 за видеомонтаж слишком много. Сделайте его за 900. Скажите, когда вы сможете начать."},"en":{"business":"I have reviewed your estimate, and the cost of 1200 for video editing is higher than we expected. Could you do it for 900? Also, please let me know when you will be able to start.","casual":"Listen, I looked at your estimate. 1200 for video editing is really expensive. Can you do it for 900? And tell me when you can start.","prompt":"I looked at your estimate. 1200 for video editing is expensive. Can you do it for 900? Tell me when you can start."},"es":{"business":"He revisado su presupuesto; el costo de 1200 por la edición de video es más alto de lo que esperábamos. ¿Sería posible realizar el trabajo por 900? Por favor, indíqueme cuándo podría comenzar.","casual":"Oye, vi tu presupuesto. 1200 por el montaje de video es muy caro. ¿Puedes hacerlo por 900? Y dime cuándo puedes empezar.","prompt":"He visto tu presupuesto. El montaje de video cuesta 1200. ¿Puedes hacerlo por 900? Dime cuándo puedes empezar."},"de":{"business":"Ich habe Ihren Kostenvoranschlag geprüft. Die Kosten von 1200 für die Videomontage sind für uns höher als erwartet. Wäre es möglich, diese auf 900 zu reduzieren? Bitte teilen Sie uns mit, wann Sie mit der Arbeit beginnen können.","casual":"Hör mal, ich habe deine Kostenschätzung gesehen, 1200 für die Videobearbeitung ist ziemlich teuer. Kannst du es für 900 machen? Und sag mir, wann du anfangen kannst.","prompt":"Ich habe deine Kostenschätzung gesehen. Die Kosten für die Videomontage belaufen sich auf 1200. Ich finde diesen Preis zu hoch. Kannst du es für 900 machen? Sag mir, wann du anfangen kannst."},"zh":{"business":"您好，我查看了您的估价，视频编辑的费用为1200元，这高于我们的预期。请问是否可以将其调整为900元？另外，请告知您何时可以开始工作。","casual":"嘿，我看了你的报价，视频剪辑的1200太贵了。你能做900吗？告诉我你什么时候能开始。","prompt":"我看了你的报价，视频编辑的1200元太贵了。你能把价格降到900元吗？告诉我你什么时候可以开始。"},"ja":{"business":"お見積もりを確認いたしました。動画編集の費用が1200円となっておりますが、900円でご対応いただくことは可能でしょうか。また、いつから作業を開始できるかお教えいただけますでしょうか。","casual":"見積もり見たけど、動画編集の1200は高すぎる。900でお願いできる？いつから始められるか教えて。","prompt":"見積もりを確認した。ビデオ編集の費用1200は高すぎる。900でやってくれないか。いつ開始できるか教えて。"}},"ai":{"ru":{"business":"Создайте лендинг для кофейни с использованием теплых цветов, адаптивным дизайном для мобильных устройств, обязательно включите меню и карту, и не более одной страницы.","casual":"Сделай лендинг для кофейни. Теплые цвета, мобильная версия в первую очередь. Обязательно меню и карта. Не более одной страницы.","prompt":"Создать лендинг для кофейни.\n\n- Использовать теплые цвета\n- Сделать адаптивный дизайн для мобильных устройств\n- Обязательно включить меню и карту\n- Ограничить количество страниц одной"},"en":{"business":"Please create a landing page for a coffee shop. It should feature warm colors, with the mobile version as the first priority. It must include a menu and a map, and it should not exceed one page.","casual":"Make a landing page for a coffee shop. Warm colors. Start with the mobile version. Must have a menu and a map. No more than one page.","prompt":"Create a landing page for a coffee shop.\n\n- Use warm colors\n- Start with the mobile version\n- Include a menu\n- Include a map\n- Do not exceed one page"},"es":{"business":"Por favor, cree una página de aterrizaje para la cafetería. Debe tener colores cálidos, la versión móvil primero, debe incluir un menú y un mapa, y no debe exceder una sola página.","casual":"Haz una landing page para una cafetería. Usa colores cálidos. Primero la versión móvil. Debe tener menú y mapa. No más de una página.","prompt":"Hacer una landing page para una cafetería.\n\n- Usar colores cálidos\n- Priorizar la versión móvil\n- Incluir un menú\n- Incluir un mapa\n- No exceder una página"},"de":{"business":"Bitte erstellen Sie eine Seite für eine Cafeteria mit warmen Farben. Zuerst benötigen wir die mobile Version, die unbedingt ein Menü und eine Karte enthalten muss, und diese darf nicht mehr als eine Seite umfassen.","casual":"Mach mir eine Seite für eine Cafeteria. Warme Farben. Zuerst die mobile Version. Menü und Karte sind unbedingt dabei. Und es darf nicht mehr als eine Seite sein.","prompt":"Erstelle eine Landingpage für einen Kaffee-Shop.\n\n- Verwende warme Farben\n- Die Seite muss mobil-first sein\n- Inkludiere definitiv ein Menü\n- Inkludiere definitiv eine Karte\n- Die Seite darf nicht mehr als eine Seite haben"},"zh":{"business":"请为咖啡馆制作一个落地页，采用温暖的色调，首先制作移动版，必须包含菜单和地图，并且不超过一个页面。","casual":"做一个咖啡馆的落地页，用暖色调，先做手机版，一定要有菜单和地图，不超过一页。","prompt":"我需要为一家咖啡馆制作一个登陆页面。\n\n- 使用暖色调，首先制作移动版，必须包含菜单和地图，且页面不得超过一页"},"ja":{"business":"カフェのランディングページを作成してください。温かみのある色調で、モバイル版を最初に作成し、メニューと地図は必須です。1ページ以内に収めてください。","casual":"カフェのランディングページを作って。温かい色で。まずモバイル版で。メニューと地図は必須。1ページ以内に収めて。","prompt":"カフェのランディングページを作成する。\n\n- 温かい色を使用する\n- 最初にモバイル版を作成する\n- メニューと地図を必ず含める\n- 1ページ以内に収める"}}};
 
   const icons = {
     bubble: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
@@ -749,7 +851,7 @@
       img.src = `assets/shots/${lang}/${img.dataset.shot}.${ext}`;
     });
     try { localStorage.setItem("saidright-lang", lang); } catch (e) {}
-    wireLinks(); buildModes(); buildExamples(); runHero();
+    wireLinks(); buildModes(); buildExamples(); runHero(); talkLang();
   }
   document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => setLang(b.dataset.lang)));
 
@@ -768,7 +870,7 @@
     timers.forEach(clearTimeout); timers = [];
     const scenes = content[lang].hero;
     const sc = scenes[scene % scenes.length];
-    modename.textContent = sc.mode; appname.textContent = sc.app;
+    modename.textContent = sc.mode; document.getElementById("modekey").textContent = sc.key || "⌃⌥M"; appname.textContent = sc.app;
     card.classList.remove("on");
     if (reduce) { field.innerHTML = sc.html; setState(hero, "done"); staticBars(); return; }
     field.innerHTML = '<span class="caret"></span>';
@@ -796,13 +898,90 @@
       later(endSpeak + 4300, () => { scene++; runHero(); });
     }
   }
-  // The hero light follows the pointer a little.
-  const heroEl = document.querySelector(".hero");
-  if (!reduce) heroEl.addEventListener("pointermove", e => {
-    const r = heroEl.getBoundingClientRect();
-    heroEl.style.setProperty("--gx", (50 + (e.clientX - r.left) / r.width * 40) + "%");
-    heroEl.style.setProperty("--gy", (20 + (e.clientY - r.top) / r.height * 40) + "%");
-  });
+  // ---------------- Silk: the light of the app's window, drawn once for every canvas in view ----------------
+  const silk = (() => {
+    const targets = [...document.querySelectorAll("canvas.silk")].map(c => ({ c, ctx: c.getContext("2d"), seen: false }));
+    const glc = document.createElement("canvas"), gl = glc.getContext("webgl", { antialias: false, preserveDrawingBuffer: true });
+    if (!gl) return;
+    const shader = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
+    const p = gl.createProgram();
+    gl.attachShader(p, shader(gl.VERTEX_SHADER, "attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }"));
+    gl.attachShader(p, shader(gl.FRAGMENT_SHADER, `precision highp float; uniform vec2 size; uniform vec2 px; uniform float t; uniform vec2 at;
+      float cloth(vec2 p){ p += .42*sin(p.yx*vec2(1.7,1.3)+vec2(t*.21,-t*.17)); p += .24*sin(p.yx*vec2(3.1,2.6)+vec2(-t*.19,t*.23)+1.7); p += .11*sin(p.yx*vec2(6.3,5.4)+vec2(t*.27,t*.15)+4.1);
+        return sin(p.x*2.2+p.y*3.4)*.62 + sin(p.x*4.6-p.y*2.3+.9)*.27; }
+      vec3 film(float x){ x = fract(x)*4.; vec3 a=vec3(.17,.22,.62), b=vec3(.24,.42,1.), c=vec3(.56,.86,1.), d=vec3(1.,.42,.37); float f=smoothstep(0.,1.,fract(x));
+        return x<1. ? mix(a,b,f) : x<2. ? mix(b,c,f) : x<3. ? mix(c,d,f) : mix(d,a,f); }
+      void main(){ vec2 uv = gl_FragCoord.xy/px; uv.y = 1.-uv.y; vec2 p = uv*size/360. + at; float e=.012, h=cloth(p);
+        vec2 g = vec2(cloth(p+vec2(e,0.))-h, cloth(p+vec2(0.,e))-h)/e*.3; vec3 n = normalize(vec3(-g,1.)), l = normalize(vec3(-.45,-.75,.62));
+        float body = clamp(dot(n,l),0.,1.), edge = pow(clamp(dot(n,normalize(l+vec3(0.,0.,1.))),0.,1.),46.), graze = pow(max(1.-n.z,0.),1.5);
+        vec3 hue = film(.3+n.x*.34-n.y*.22+h*.1+t*.012), c = mix(vec3(.028,.04,.112), vec3(.085,.12,.335), body*body);
+        c += hue*edge*.30 + hue*graze*.24; c += (fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/200.; gl_FragColor = vec4(c,1.); }`));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return;
+    gl.useProgram(p);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.bindAttribLocation(p, 0, "a"); gl.vertexAttribPointer(gl.getAttribLocation(p, "a"), 2, gl.FLOAT, false, 0, 0);
+    const U = n => gl.getUniformLocation(p, n), uSize = U("size"), uPx = U("px"), uT = U("t"), uAt = U("at");
+    function paint(t) {
+      targets.forEach((x, i) => {
+        if (!x.seen) return;
+        // Soft cloth: well under one pixel per point is enough.
+        const w = x.c.clientWidth, h = x.c.clientHeight, k = Math.min(.6, 900 / Math.max(w, 1));
+        const pw = Math.max(1, Math.round(w * k)), ph = Math.max(1, Math.round(h * k));
+        if (x.c.width !== pw || x.c.height !== ph) { x.c.width = pw; x.c.height = ph; }
+        if (glc.width < pw || glc.height < ph) { glc.width = Math.max(glc.width, pw); glc.height = Math.max(glc.height, ph); }
+        gl.viewport(0, 0, pw, ph);
+        gl.uniform2f(uSize, w, h); gl.uniform2f(uPx, pw, ph); gl.uniform1f(uT, t); gl.uniform2f(uAt, i * 3.7, i * 1.9);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        x.ctx.drawImage(glc, 0, glc.height - ph, pw, ph, 0, 0, pw, ph);
+      });
+    }
+    let last = 0, running = false;
+    function loop(now) {
+      if (document.hidden || !targets.some(x => x.seen)) { running = false; return; }
+      if (now - last > 32) { last = now; paint(20 + now / 1000); }
+      requestAnimationFrame(loop);
+    }
+    const wake = () => { if (reduce) paint(26); else if (!running) { running = true; requestAnimationFrame(loop); } };
+    const io = new IntersectionObserver(en => { en.forEach(x => targets.find(y => y.c === x.target).seen = x.isIntersecting); wake(); }, { rootMargin: "80px" });
+    targets.forEach(x => io.observe(x.c));
+    document.addEventListener("visibilitychange", wake);
+    if (reduce) addEventListener("resize", wake);
+  })();
+
+  // ---------------- Translation card ----------------
+  const NAMES = { ru: "Русский", en: "English", es: "Español", de: "Deutsch", zh: "简体中文", ja: "日本語" }, TAG = { zh: "zh-Hans" };
+  const LABELS = { en: { styles: "Style", film: "The Saidright film, one minute, with sound", swap: "Swap languages", people: "Who you are writing to", listening: "Listening", done: "Written at your cursor" }, ru: { styles: "Стиль", film: "Фильм о Saidright, одна минута, со звуком", swap: "Поменять языки местами", people: "Кому ты пишешь", listening: "Слушаю", done: "Уже у курсора" } };
+  const talk = makeCapsule(document.getElementById("talkCapsule")), talkBody = document.getElementById("talkBody"), talkState = document.getElementById("talkState");
+  const from = document.getElementById("from"), to = document.getElementById("to"), swapB = document.getElementById("swap");
+  for (const sel of [from, to]) for (const k in NAMES) sel.add(new Option(NAMES[k], k));
+  let who = "love", style = "asSaid", talkTimers = [], was = ["en", "es"];
+  setState(talk, "done");
+  function say(live) {
+    talkTimers.forEach(clearTimeout); talkTimers = [];
+    const pair = PAIRS[who][from.value], result = style === "asSaid" ? pair[to.value] : STYLED[who][to.value][style] || pair[to.value], line = (tag, cls, l, text) => { const e = document.createElement(tag); e.className = cls; e.lang = TAG[l] || l; e.textContent = text; return e; };
+    const spoken = line("p", "spokenline", from.value, pair[from.value]), sent = line("p", "bubble", to.value, result);
+    const finish = () => { setState(talk, "done"); talkState.textContent = LABELS[lang].done; if (live) sent.classList.add("in"); talkBody.replaceChildren(spoken, sent); if (reduce) staticBars(); };
+    if (!live || reduce) return finish();
+    talkBody.replaceChildren(spoken); spoken.classList.add("in"); setState(talk, "recording"); talkState.textContent = LABELS[lang].listening;
+    talkTimers.push(setTimeout(() => setState(talk, "processing"), 1300), setTimeout(finish, 1700));
+  }
+  // The two sides never show the same language: the other one takes the old choice.
+  function chosen(a, b, old) { if (a.value === b.value) b.value = old; was = [from.value, to.value]; say(true); }
+  from.addEventListener("change", () => chosen(from, to, was[0]));
+  to.addEventListener("change", () => chosen(to, from, was[1]));
+  swapB.addEventListener("click", () => { [from.value, to.value] = [to.value, from.value]; was = [from.value, to.value]; swapB.classList.toggle("turn"); say(true); });
+  document.getElementById("again").addEventListener("click", () => say(true));
+  const press = (attr, value) => document.querySelectorAll(`[data-${attr}]`).forEach(x => x.setAttribute("aria-pressed", String(x.dataset[attr] === value)));
+  // Every person comes with the style that suits them; any other is one click away.
+  const SUITS = { love: "asSaid", home: "business", client: "business", ai: "prompt" };
+  document.querySelectorAll("[data-scene]").forEach(b => b.addEventListener("click", () => { who = b.dataset.scene; style = SUITS[who]; press("scene", who); press("style", style); say(true); }));
+  document.querySelectorAll("[data-style]").forEach(b => b.addEventListener("click", () => { style = b.dataset.style; press("style", style); say(true); }));
+  function talkLang() {
+    document.querySelectorAll("[data-label]").forEach(e => e.setAttribute("aria-label", LABELS[lang][e.dataset.label]));
+    [from.value, to.value] = lang === "ru" ? ["ru", "es"] : ["en", "es"]; was = [from.value, to.value]; say(false);
+  }
 
   // ---------------- Design playground ----------------
   const play = makeCapsule(document.getElementById("playCapsule"));

@@ -15,11 +15,12 @@ enum DS {
         static let danger = Color(nsColor: .systemRed)
         static let added = Color(nsColor: .systemGreen)
         static let removed = Color(nsColor: .systemRed)
-        static let secondaryText = Color(nsColor: .secondaryLabelColor)
-        static let tertiaryText = Color(nsColor: .tertiaryLabelColor)
+        // The system's label greys are made for white and fall below 4.5:1 on the indigo.
+        static let secondaryText = Color.dynamic(light: 0x4C5573, dark: 0xB1BAD9)
+        static let tertiaryText = Color.dynamic(light: 0x5C6584, dark: 0x959FC3)
         static let hairline = Color(nsColor: .separatorColor)
         /// Calm reading surface for feedback and transcripts.
-        static let readingSurface = Color(nsColor: .textBackgroundColor)
+        static let readingSurface = Color.dynamic(light: 0xFFFFFF, dark: 0x171F42)
         static let quietFill = Color(nsColor: .quaternaryLabelColor).opacity(0.5)
     }
 
@@ -32,26 +33,26 @@ enum DS {
         static let indigoBottom = Color(hex: 0x111833)
         static let voice = Color(hex: 0x3D6BFF)
         static let coral = Color(hex: 0xFF5A4E)
+        /// The cursor's coral, deep enough for white text on it (4.6:1).
+        static let coralAction = Color(hex: 0xD93D32)
         /// Coral-pink of the product page: warm accents next to the voice blue.
         static let rose = Color(hex: 0xFF5257)
         static let violet = Color(hex: 0x7B5CFF)
         static let paper = Color(hex: 0xF6F3EC)
 
         /// Window background: a whisper of indigo on white, deep indigo at night.
-        static let canvas = Color.dynamic(light: 0xF2F4FB, dark: 0x0E1430)
+        static let canvas = Color.dynamic(light: 0xF2F4FB, dark: 0x0C1128)
         /// Sidebar and secondary areas.
         static let sidebar = Color.dynamic(light: 0xE8ECF8, dark: 0x0A0F26)
-        /// Cards and grouped settings: slightly see-through, so the living background glows under them.
-        static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x161E3E, lightAlpha: 0.74, darkAlpha: 0.66)
+        /// Cards and grouped settings.
+        static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x171F42)
         static let cardEdge = Color.dynamic(light: 0x2A3A78, dark: 0xFFFFFF, lightAlpha: 0.08, darkAlpha: 0.08)
         /// Controls: voice blue, lifted in the dark so it keeps its contrast.
         static let accent = Color.dynamic(light: 0x3D6BFF, dark: 0x5E7DFF)
-        /// The tile gradient, for hero surfaces (onboarding, the about mark).
-        static let tile = LinearGradient(colors: [indigoTop, indigoBottom], startPoint: .top, endPoint: .bottom)
-        /// Prominent controls: voice blue into violet, as on the product page.
-        static let action = LinearGradient(colors: [Color(hex: 0x3D6BFF), Color(hex: 0x6A5CFF)], startPoint: .leading, endPoint: .trailing)
-        /// Finishing moments (Finish, Got it): blue through violet into the rose.
-        static let warm = LinearGradient(colors: [Color(hex: 0x5B6CFF), Color(hex: 0xB45CF0), Color(hex: 0xFF5257)], startPoint: .leading, endPoint: .trailing)
+        /// Small blue text over the moving silk.
+        static let accentText = Color.dynamic(light: 0x2F55D4, dark: 0xA9C0FF)
+        /// Prominent controls: the plain voice blue of the icon's bars.
+        static let action = Color(hex: 0x3D6BFF)
     }
 
     enum Space {
@@ -129,25 +130,29 @@ struct BrandWindow: ViewModifier {
     /// detail column shows it. Elsewhere it is a plain background layer: as a container
     /// background it is drawn over the close / minimise / zoom buttons of a hidden title bar.
     var container = false
+    /// The everyday window and the introduction are alive; windows for reading and settings are still.
+    var living = false
     func body(content: Content) -> some View {
         let brand = tint == .saidright
         let styled = content
             .environment(\.brandTint, brand)
+            .environment(\.locale, Localizer.shared.locale)
             .tint(Surface.accent(brand))
         if container, #available(macOS 15.0, *) {
-            styled.containerBackground(for: .window) { WindowBackdrop(brand: brand) }
+            styled.containerBackground(for: .window) { WindowBackdrop(brand: brand, living: living) }
         } else {
-            styled.background(WindowBackdrop(brand: brand).ignoresSafeArea())
+            styled.background(WindowBackdrop(brand: brand, living: living).ignoresSafeArea())
         }
     }
 }
 
-/// The window colour: plain for System, the living aurora for Saidright.
+/// The window colour: plain grey for System, Saidright's indigo otherwise, as living silk in the main window.
 struct WindowBackdrop: View {
     var brand: Bool
+    var living = false
     var body: some View {
         Group {
-            if brand { AuroraBackground() } else { Color(nsColor: .windowBackgroundColor) }
+            if brand, living { Iridescence().ignoresSafeArea() } else if brand { DS.Brand.canvas } else { Color(nsColor: .windowBackgroundColor) }
         }
         // Windows whose content is pulled into the hidden title bar (the main window) are laid
         // out below it; reaching up keeps the title-bar band in the window colour instead of the
@@ -156,123 +161,8 @@ struct WindowBackdrop: View {
     }
 }
 
-/// Saidright's living background, the product page's hero brought into the app: deep night
-/// indigo (light: airy mist) with soft lights — voice blue, the icon's indigo and a faint coral
-/// low on the right — drifting slowly like breath. Core Animation moves the lights in the render server, so the app itself does no
-/// per-frame work; still with Reduce Motion, plain with Reduce Transparency.
-struct AuroraBackground: View {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    var body: some View {
-        AuroraLayers(dark: scheme == .dark, moving: !reduceMotion, lights: !reduceTransparency)
-            .ignoresSafeArea()
-            .accessibilityHidden(true)
-    }
-}
-
-private struct AuroraLayers: NSViewRepresentable {
-    var dark: Bool
-    var moving: Bool
-    var lights: Bool
-
-    func makeNSView(context: Context) -> AuroraView { AuroraView() }
-    func updateNSView(_ view: AuroraView, context: Context) { view.configure(dark: dark, moving: moving, lights: lights) }
-}
-
-final class AuroraView: NSView {
-    private let base = CAGradientLayer()
-    private var blobs: [CAGradientLayer] = []
-    private var state: (Bool, Bool, Bool)?
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-        layer?.addSublayer(base)
-        for _ in 0..<3 {
-            let blob = CAGradientLayer()
-            blob.type = .radial
-            blob.startPoint = CGPoint(x: 0.5, y: 0.5)
-            blob.endPoint = CGPoint(x: 1, y: 1)
-            layer?.addSublayer(blob)
-            blobs.append(blob)
-        }
-    }
-    required init?(coder: NSCoder) { fatalError() }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    func configure(dark: Bool, moving: Bool, lights: Bool) {
-        guard state.map({ $0 != (dark, moving, lights) }) ?? true else { return }
-        state = (dark, moving, lights)
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        // Dark: the site hero (#19245A → #0E1430 night) with the voice blue, the icon's indigo
-        // and a faint coral. Normal blending keeps it deep; screen blending washed it out.
-        let baseHexes: [UInt32] = dark ? [0x19245A, 0x111A44, 0x0E1430] : [0xF6F7FE, 0xEEF1FB, 0xE7EBF9]
-        base.colors = baseHexes.map { Self.cg($0, 1) }
-        base.startPoint = CGPoint(x: 0, y: 1); base.endPoint = CGPoint(x: 0.3, y: 0)
-        let palette: [(UInt32, CGFloat)] = dark ? [(0x3D6BFF, 0.34), (0x2A3A78, 0.75), (0xFF5A4E, 0.12)] : [(0x8FB0FF, 0.42), (0xC4B5FF, 0.34), (0xFF8E92, 0.24)]
-        for (blob, (hex, alpha)) in zip(blobs, palette) {
-            blob.colors = [Self.cg(hex, alpha), Self.cg(hex, 0)]
-            blob.compositingFilter = nil
-            blob.isHidden = !lights
-        }
-        CATransaction.commit()
-        layoutBlobs()
-        startMotion(moving)
-    }
-
-    override func layout() {
-        super.layout()
-        layoutBlobs()
-    }
-
-    /// Lights sit where the product page has them: blue right of centre, indigo top-left, a small
-    /// coral glow bottom-right (light mode keeps its original three spots).
-    private func layoutBlobs() {
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        base.frame = bounds
-        let side = max(bounds.width, bounds.height)
-        let dark = state?.0 ?? true
-        let spots: [CGPoint] = dark ? [CGPoint(x: 0.72, y: 0.62), CGPoint(x: 0.08, y: 0.90), CGPoint(x: 0.90, y: 0.15)] : [CGPoint(x: 0.22, y: 0.72), CGPoint(x: 0.80, y: 0.76), CGPoint(x: 0.80, y: 0.10)]
-        let sizes: [CGFloat] = dark ? [0.62, 0.70, 0.40] : [0.78, 0.78, 0.78]
-        for (i, blob) in blobs.enumerated() {
-            let r = side * sizes[i]
-            blob.bounds = CGRect(x: 0, y: 0, width: r * 2, height: r * 2)
-            blob.position = CGPoint(x: bounds.width * spots[i].x, y: bounds.height * spots[i].y)
-        }
-        CATransaction.commit()
-    }
-
-    private func startMotion(_ moving: Bool) {
-        for (i, blob) in blobs.enumerated() {
-            blob.removeAllAnimations()
-            guard moving else { continue }
-            let drift = CABasicAnimation(keyPath: "transform")
-            let dx = CGFloat([0.14, -0.10, -0.12][i]) * max(bounds.width, 400)
-            let dy = CGFloat([-0.10, 0.12, 0.08][i]) * max(bounds.height, 300)
-            drift.fromValue = CATransform3DIdentity
-            drift.toValue = CATransform3DScale(CATransform3DMakeTranslation(dx, dy, 0), 1.12, 1.12, 1)
-            drift.duration = [17, 23, 19][i]
-            drift.autoreverses = true
-            drift.repeatCount = .infinity
-            drift.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            drift.beginTime = CACurrentMediaTime() - Double(i) * 5
-            blob.add(drift, forKey: "drift")
-        }
-    }
-
-    private static func cg(_ hex: UInt32, _ alpha: CGFloat) -> CGColor {
-        let red = CGFloat((hex >> 16) & 0xFF) / 255
-        let green = CGFloat((hex >> 8) & 0xFF) / 255
-        let blue = CGFloat(hex & 0xFF) / 255
-        return CGColor(srgbRed: red, green: green, blue: blue, alpha: alpha)
-    }
-}
-
 extension View {
-    func brandWindow(_ tint: WindowTint, container: Bool = false) -> some View { modifier(BrandWindow(tint: tint, container: container)) }
+    func brandWindow(_ tint: WindowTint, container: Bool = false, living: Bool = false) -> some View { modifier(BrandWindow(tint: tint, container: container, living: living)) }
 }
 
 /// Glass on macOS 26+ for floating controls only; a quiet material elsewhere and when
@@ -342,8 +232,6 @@ private struct PulsingDot: View {
 
 struct PillButtonStyle: ButtonStyle {
     var prominent = false
-    /// The finishing action of a flow: blue through violet into rose.
-    var warm = false
     @Environment(\.brandTint) private var brand
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -352,8 +240,7 @@ struct PillButtonStyle: ButtonStyle {
             .fixedSize()
             .padding(.horizontal, 10).padding(.vertical, 5)
             .frame(minHeight: DS.Size.minTarget - 4)
-            .background(prominent ? (brand ? (warm ? AnyShapeStyle(DS.Brand.warm) : AnyShapeStyle(DS.Brand.action)) : AnyShapeStyle(DS.Palette.signal)) : AnyShapeStyle(DS.Palette.quietFill), in: Capsule())
-            .shadow(color: prominent && brand ? Color(hex: 0x4F63FF).opacity(configuration.isPressed ? 0.2 : 0.38) : .clear, radius: 8, y: 3)
+            .background(prominent ? AnyShapeStyle(brand ? DS.Brand.action : DS.Palette.signal) : AnyShapeStyle(DS.Palette.quietFill), in: Capsule())
             .foregroundStyle(prominent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .opacity(configuration.isPressed ? 0.75 : 1)
             .contentShape(Capsule())

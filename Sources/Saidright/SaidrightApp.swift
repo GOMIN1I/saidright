@@ -44,6 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
         default: break
         }
+        // The model was made before the app had an appearance; the card needs the final one.
+        MainActor.assumeIsolated { Self.model?.applyAppearance() }
         // QA hook for screenshots: SAIDRIGHT_QA_OPEN=settings:<section> | search:<query> | onboarding:<step> | hint | hint-expanded.
         // Opens windows only; it never changes stored settings.
         if let qa = ProcessInfo.processInfo.environment["SAIDRIGHT_QA_OPEN"] {
@@ -113,6 +115,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let bits = arg.split(separator: "@").map { Double($0) ?? 0 }
             model.qaDictate(seconds: bits.first ?? 2)
             if bits.count > 1 { DispatchQueue.main.asyncAfter(deadline: .now() + bits[1]) { MainActor.assumeIsolated { model.qaDictate(seconds: bits[0]) } } }
+        case "translate":
+            // "translate:ru-en@3": the card's own path for 3 s with SAIDRIGHT_TEST_AUDIO; test copies keep the text.
+            guard let model else { return }
+            let bits = arg.split(separator: "@").map(String.init), ids = (bits.first ?? "").split(separator: "-", maxSplits: 1).map(String.init)
+            if ids.count == 2 { model.chooseTranslationPair(.init(from: ids[0], to: ids[1])) }
+            model.toggleTranslation()
+            if bits.count > 1, let seconds = Double(bits[1]) { DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { MainActor.assumeIsolated { model.toggleTranslation() } } }
+        case "translate-style": model?.chooseTranslationStyle(TranslationStyle(rawValue: arg) ?? .asSaid)
+        case "translate-list": model?.capsule.pickLanguage(.to)
+        case "install-translation", "install-editing":
+            // The real download into the data folder of this test copy.
+            guard let model else { return }
+            let editing = parts[0] == "install-editing", installer = editing ? model.editingInstaller : model.translationInstaller
+            installer.installLocal(editing ? LocalModelCatalog.editing : LocalModelCatalog.translation)
+            Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { timer in
+                MainActor.assumeIsolated {
+                    Log.info("qa \(parts[0]): \(installer.stage)")
+                    if !installer.isRunning { timer.invalidate(); NSApp.terminate(nil) }
+                }
+            }
         case "install-whisper":
             // Fresh-install check: the same installer as onboarding, for the model in settings.
             guard let model else { return }
@@ -191,6 +213,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             do { try IconRenderer.writeIconLayers(to: URL(fileURLWithPath: args[i + 1])); exit(0) } catch { print(error); exit(1) }
         }
         let model = AppModel()
+        if model.settings.windowTint == .saidright {
+            // Saidright's windows keep the voice blue whatever accent macOS uses elsewhere: a red
+            // or green sidebar does not belong to the indigo. For this run only, nothing is stored.
+            var arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+            arguments["AppleAccentColor"] = 4
+            arguments["AppleHighlightColor"] = "0.698039 0.843137 1.000000 Blue"
+            UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        }
         _model = State(initialValue: model)
         AppDelegate.model = model
     }
@@ -199,8 +229,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Window("Saidright", id: "main") {
             MainView()
                 .environment(model)
-                .brandWindow(model.settings.windowTint)
-                .environment(\.locale, Localizer.shared.locale)
+                .brandWindow(model.settings.windowTint, living: true)
                 .id(model.settings.uiLanguage)
         }
         .windowResizability(.contentSize)

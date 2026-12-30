@@ -2,6 +2,28 @@
 
 Legend: **Verified** = observed working on the test Mac (M4 Pro, macOS 27.0) in this build. **Automated** = covered by `swift test`. **User check** = needs a person (physical key, real voice, judgement). **Not verified** = implemented but not yet exercised.
 
+## 2026-12-30 (2.0.0: styles, spoken layout)
+
+- `SpokenLayoutTests`: 56 requests for tables, lists, paragraphs and headings in RU/EN/DE/ES/FR/ZH, and 24 ordinary sentences with the same words that must stay as they are.
+- `LocalModel` suite against Gemma 4 E2B on an M4 Pro: 17/17. Eight dictations × three styles, seven target languages; layout in translations; tables in free words.
+- Test copy of the app, spoken test audio through the card: text 0.9–1.4 s after the end of speech in the three styles.
+- Not checked: the live hotkey with a real voice, an M1 or 8 GB Mac, macOS 14 and 15, VoiceOver.
+
+## 2026-12-29 Saidright 2.0 (branch `saidright-2`)
+
+| Check | Result | Status |
+| --- | --- | --- |
+| Speech on 152 recordings not used for tuning | `eval/results/2026-12-29-native-engine.md` | Measured |
+| Translation, 180 sentences in 8 directions | Hy-MT3 48.3, Apple 46.2 (chrF); without the repetition penalty 48.1 | Measured |
+| Editing, 47 mistakes and 38 correct sentences | 39 fixed, 36 untouched, 0.14–0.20 s | Measured |
+| Whole app with the built-in editor, 7.6 s of Russian | recognition 0.12 s, corrected text after 1.00 s; 4.41 s when the model has to load | Measured, synthetic voice |
+| Translation in the app, Russian to English | text 0.43 s after the end of speech | Measured, synthetic voice |
+| Download of Hy-MT3 in the app, interrupted and continued after a restart | file complete, SHA-256 checked | Verified |
+| Helper without the key, with a wrong key, with the right key | 401, 401, 200 | Verified |
+| Helper after the app quits | no process left | Verified |
+| Product page, 1440 and 390 px, light and dark, EN and RU | no overflow, no console messages | Verified |
+| Live voice, M1, 8 GB, macOS 14–15, CI on GitHub | | **Not verified** |
+
 ## Automated tests (`swift test`, 89 tests)
 
 | Area | What is asserted |
@@ -15,7 +37,7 @@ Legend: **Verified** = observed working on the test Mac (M4 Pro, macOS 27.0) in 
 | Storage | modes round-trip, duplicate/rename/delete, last mode protected, import never overwrites, export has no secret fields, preset reset, retention (audio vs text), only `UUID.wav` deletable, lenient settings decoding, Govori library import |
 | Misc | word/character diff incl. Chinese and punctuation, worker line buffering and decoding, timeout scaling, UI language resolution |
 
-`python3 scripts/check-localization.py`: 516 keys × en/ru/de/zh-Hans, no missing keys, no format-specifier mismatches.
+`python3 scripts/check-localization.py`: 770 keys × en/ru/de/zh-Hans, no missing keys, no format-specifier mismatches.
 
 ## End-to-end on the real app
 

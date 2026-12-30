@@ -14,13 +14,19 @@ jobs:
   test:
     name: Tests and build
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Toolchain
         run: swift --version
+      - name: Speech engine (transcribe.cpp at a pinned commit)
+        run: |
+          command -v cmake >/dev/null || brew install cmake
+          scripts/build-engine.sh
+      - name: Text model helper (llama.cpp at a pinned commit)
+        run: scripts/build-text-helper.sh
       - name: Unit tests (SaidrightCore)
         run: swift test
       - name: App builds and the bundle assembles (ad hoc)
@@ -67,7 +73,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           files="$(gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" --name-only)"
-          high='^(Sources/Saidright/Services/(Hotkeys|AudioRecorder|TextDelivery|Keychain|RuntimeInstaller|Recognizers)\.swift|Sources/SaidrightCore/(ModifierDetector|Session)\.swift|Sources/Saidright/AppModel\.swift|Resources/(Info|entitlements)\.plist|Resources/recognizer\.py|Runtime/|\.github/|scripts/(build-app|make-dmg|set-bundle-id)\.sh|Package\.swift)'
+          high='^(Sources/Saidright/Services/(Hotkeys|AudioRecorder|TextDelivery|Keychain|RuntimeInstaller|LocalModelServer|Recognizers)\.swift|Sources/SaidrightCore/(ModifierDetector|Session|ModelDownload)\.swift|Sources/Saidright/AppModel\.swift|Resources/(Info|entitlements)\.plist|Resources/recognizer\.py|Runtime/|Vendor/|Sources/SaidrightSpeech/|\.github/|scripts/(build-app|build-engine|build-text-helper|make-dmg|set-bundle-id)\.sh|Package\.swift)'
           low='^(docs/|site/|assets/|eval/|README|CHANGELOG|ROADMAP|CONTRIBUTING|SECURITY|NOTICE)'
           if echo "$files" | grep -qE "$high"; then tier=high
           elif echo "$files" | grep -qvE "$low"; then tier=normal

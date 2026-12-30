@@ -13,9 +13,25 @@ let package = Package(
         // Platform-neutral logic: modes, session state, hotkey detection, prompts,
         // response validation, persistence and migration. No AppKit, no audio.
         .target(name: "SaidrightCore", path: "Sources/SaidrightCore"),
+        // Native speech engine (transcribe.cpp), built by scripts/build-engine.sh; see Vendor/README.md.
+        .binaryTarget(name: "CTranscribe", path: "Vendor/CTranscribe.xcframework"),
+        .target(
+            name: "TranscribeCpp", dependencies: ["CTranscribe"], path: "Vendor/TranscribeCpp", exclude: ["LICENSE"],
+            swiftSettings: [.swiftLanguageMode(.v5)],
+            linkerSettings: [
+                .linkedLibrary("c++"),
+                .linkedFramework("Accelerate"),
+                .linkedFramework("Metal"),
+                .linkedFramework("MetalKit"),
+            ]
+        ),
+        // Recognition inside the app, shared with the measuring tool below.
+        .target(name: "SaidrightSpeech", dependencies: ["SaidrightCore", "TranscribeCpp"], path: "Sources/SaidrightSpeech", swiftSettings: [.swiftLanguageMode(.v5)]),
+        // Not shipped: runs the app's own engine over a list of recordings (docs/TESTING.md).
+        .executableTarget(name: "EngineEval", dependencies: ["SaidrightCore", "SaidrightSpeech"], path: "Sources/EngineEval", swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(
             name: "Saidright",
-            dependencies: ["SaidrightCore"],
+            dependencies: ["SaidrightCore", "SaidrightSpeech"],
             path: "Sources/Saidright",
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [

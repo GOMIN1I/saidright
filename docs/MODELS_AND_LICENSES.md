@@ -14,8 +14,15 @@ The release build is arm64 only. Do not advertise Intel support.
 
 | Component | Version | Licence | How it reaches the user |
 | --- | --- | --- | --- |
-| Saidright source | 0.5.0 | **Apache-2.0** (`LICENSE`, `NOTICE`) | GitHub |
+| Saidright source | 2.0.0 | **Apache-2.0** (`LICENSE`, `NOTICE`) | GitHub |
 | OpenAI Whisper large-v3-turbo weights | MLX conversion `mlx-community/whisper-large-v3-turbo` @ `a4aaeec0` | MIT (Whisper); conversion published under the same terms on Hugging Face | Downloaded by the app from Hugging Face on request, SHA-256 checked against the repository metadata; not bundled |
+| transcribe.cpp with ggml | 0.6.0 @ `fcdf11ce` | MIT | Built from source by `scripts/build-engine.sh`, linked into the app |
+| llama.cpp (`saidright-text`) | 1.2.0 | MIT | Built from source by `scripts/build-text-helper.sh`, a separate program in `Contents/Helpers` |
+| Onest | — | SIL OFL 1.1 | On the product page only; the app uses the system font |
+| GigaAM Multilingual v2 | GGUF | MIT, Salute Developers | Downloaded on request, SHA-256 checked |
+| Hy-MT3 1.8B | GGUF | Apache-2.0, Tencent (licence file read 2026-12-29) | Downloaded on request, SHA-256 checked |
+| Gemma 4 E2B | GGUF | Apache-2.0, Google | Downloaded on request, SHA-256 checked |
+| Silero VAD | ggml conversion | MIT | Bundled (`Resources/silero-vad.bin`, 0.9 MB) |
 | mlx-whisper | 0.4.3 | MIT | Installed from PyPI via the hashed lock |
 | MLX | 0.32.4 | MIT | PyPI |
 | numpy, scipy, numba, llvmlite, tiktoken, huggingface_hub, soundfile, tqdm, … | see `Runtime/requirements.lock` | BSD/MIT/Apache-2.0 (verify per package before redistribution) | PyPI, `--require-hashes` |
@@ -25,27 +32,29 @@ The release build is arm64 only. Do not advertise Intel support.
 | Apple Speech, AVFoundation | system | Apple SDK terms | Part of macOS |
 | macOS voices (TTS, test fixtures) | system | Apple licence | Not redistributed; fixtures are generated locally and not committed |
 
-Nothing third-party is presented as Saidright's own work; the recognition model is OpenAI Whisper.
+Nothing third-party is presented as Saidright's own work.
 
 `torch` is deliberately not installed: `mlx_whisper` only imports it for checkpoint conversion (`torch_whisper.py`). This saves ~530 MB compared with the Govori setup.
 
-## Model options offered in the app (0.4)
+## Model options offered in the app
 
 Separate roles: **speech recognition** (always local) and **text editing / learning** (optional; local or cloud).
 
 | Role | Option | Download | Memory (estimate) | Languages | Status |
 | --- | --- | --- | --- | --- | --- |
+| Speech | **GigaAM Multilingual v2 ru+en, Q4_K_M (recommended)**, `egorsok/gigaam-multilingual-v2-ruen-e2e-rnnt-gguf` @ `fef088b3`, native engine | 0.47 GB, no runtime | ≈0.7 GB measured | 21 languages, no Ukrainian, Chinese, Japanese, Korean, Turkish, Arabic, Hebrew or Hindi; mixed ru+en | Tested here, see eval/results/2026-12-29-native-engine.md |
+| Speech | Whisper large-v3-turbo Q5_K_M, `handy-computer/whisper-large-v3-turbo-gguf` @ `18ada752`, native engine | 0.62 GB, no runtime | not measured separately | Whisper's languages | Tested here: Ukrainian, Chinese, Japanese |
 | Speech | Whisper large-v3-turbo, `mlx-community/whisper-large-v3-turbo` @ `a4aaeec0` | 1.61 GB + 0.65 GB runtime | ≈2.2 GB | Whisper's 99 languages; mixed speech handled by the worker's per-region language ID | Tested here (RU/EN/DE/ZH synthetic set) |
 | Speech | NVIDIA Parakeet TDT 0.6B v3, `mlx-community/parakeet-tdt-0.6b-v3` @ `ed2b7e8c` (CC-BY-4.0) via parakeet-mlx 0.5.3 (Apache-2.0) | 2.51 GB + 0.56 GB own runtime (`Runtime-Parakeet`, `Runtime/requirements-parakeet.lock`) | ≈1.1 GB measured | 25 European languages (official card), no Chinese; one language per recording | Tested here: FLEURS RU/EN/DE + synthetic, see eval/results/2026-10-16-parakeet-vs-whisper.md |
 | Speech | Whisper small, `mlx-community/whisper-small-mlx` @ `45f39159` | 0.48 GB + runtime | ≈0.9 GB | same set, clearly lower accuracy outside English | Offered; **not tested here** |
 | Speech | Apple on-device (SpeechAnalyzer/DictationTranscriber, macOS 26+) | system language pack | system | one locale per mode; mixed speech fails | Tested (English); per mode |
-| Text | Ollama `gemma4:e2b` | 4.59 GB (registry manifest) | — | multilingual; small model, explanations sometimes need the translation fallback | Tested here |
-| Text | Ollama `qwen3:4b` | 2.50 GB | — | multilingual | Offered; not tested |
-| Text | Ollama `gemma4:e4b` | 6.58 GB | — | multilingual | Offered; not tested |
+| Translation | **Hy-MT3 1.8B Q4_K_M**, `tencent/Hy-MT3-1.8B-GGUF` | 1.35 GB | ≈0.3 GB + mapped file, measured | all 25 languages of the app | Tested here in 8 directions, see eval/results/2026-12-29-translation.md |
+| Text | **Gemma 4 E2B QAT Q4_K_XL**, `unsloth/gemma-4-E2B-it-qat-GGUF` @ `66a399f6` | 2.62 GB | ≈0.3 GB + mapped file, measured | multilingual | Tested here in RU/EN, see eval/results/2026-12-29-editing-model.md; also writes the translation styles |
+| Text | Any OpenAI-compatible server, Ollama included | — | — | — | Set up by the person; not installed by the app since 2.0 |
 | Text | **Groq `openai/gpt-oss-120b` (default)** — Chat Completions, strict JSON schema, reasoning effort “low” | — | — | RU/EN/mixed: passed every faithfulness check; ≈0.4 s per short phrase | Tested with a real free key (`eval/results/2026-10-18-editing-speed.md`); free tier ≈1 000 requests and 200 000 tokens a day |
 | Text | OpenAI `gpt-6-luna` (Responses API, strict JSON schema) | — | — | ≈1.0 s per short phrase | Tested with a real key |
 
-Sizes were read on 2026-10-16 from the Hugging Face API (`/api/models/<repo>?blobs=true`, pinned revision) and the Ollama registry manifests (`registry.ollama.ai/v2/library/<name>/manifests/<tag>`). Whisper downloads are checked against each file's published SHA-256; Ollama verifies layer digests itself. Licences: Whisper weights MIT; Gemma models under the Gemma terms; Qwen3 per its model card — re-check before recommending in public material.
+Sizes were read on 2026-10-16 from the Hugging Face API (`/api/models/<repo>?blobs=true`, pinned revision) and the Ollama registry manifests (`registry.ollama.ai/v2/library/<name>/manifests/<tag>`). Downloads are checked against each file's published SHA-256.
 
 Parakeet is used by modes set to “Automatic” (the default for new modes) when it is installed and the mode has exactly one supported language, or when chosen explicitly per mode. Its English/Russian numbers are written as digits by `NumberNormalizer` (German not yet). It fits a mode with exactly one supported language; with several languages the editor warns that a switch inside one recording can be dropped or transliterated; unsupported languages (e.g. Chinese) are flagged. Its environment is separate from Whisper's, so installing or removing it never changes the Whisper runtime. CC-BY-4.0 requires attribution to NVIDIA in About/Acknowledgements before any public release.
 
@@ -58,7 +67,7 @@ Recommendation logic (`ModelCatalog.recommendedWhisper`): large-v3-turbo for any
 
 ## Distribution approach
 
-The app does not bundle Python or weights. On first run it offers a one-click install (~0.65 GB runtime + 1.6 GB model, disk space checked, cancellable, resumable by re-running, integrity-checked). If Govori 0.2 is present, its runtime and model are used in place (no duplicate gigabytes). Apple dictation needs no install beyond a system language asset.
+The app does not bundle Python or weights. The introduction offers the models one by one (disk space checked, cancellable, continued after an interruption or a restart, integrity-checked). The Python engines are kept for people who already have them. If Govori 0.2 is present, its runtime and model are used in place (no duplicate gigabytes). Apple dictation needs no install beyond a system language asset.
 
 Before a public release: produce an SBOM from the lock (`uv pip compile` output + licence fields), include licence texts in the app's About/Acknowledgements, and re-verify the Hugging Face repository licence card.
 

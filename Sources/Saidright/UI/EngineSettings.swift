@@ -1,6 +1,9 @@
 import SaidrightCore
 import SwiftUI
 
+/// A size in the language of the interface, which can differ from the system's.
+func fileSize(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file).locale(Localizer.shared.locale)) }
+
 struct RecognitionSettings: View {
     @Environment(AppModel.self) private var model
     @State private var installer = RuntimeInstaller()
@@ -13,7 +16,7 @@ struct RecognitionSettings: View {
         if let installation = model.whisperInstallation {
             SettingsGroup(title: tr("engine.whisper"), footer: tr("engine.whisperFooter")) {
                 HStack(alignment: .top) {
-                    Text(installation.isLegacy ? tr("engine.usingLegacy") : tr("engine.usingOwn", ByteCountFormatter.string(fromByteCount: RuntimeInstaller.ownInstallationSize(), countStyle: .file)))
+                    Text(installation.isLegacy ? tr("engine.usingLegacy") : tr("engine.usingOwn", fileSize(RuntimeInstaller.ownInstallationSize())))
                         .font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     stateLabel
@@ -56,7 +59,7 @@ struct RecognitionSettings: View {
         case .idle, .done, .cancelled, .failed:
             HStack {
                 if !installed {
-                    Text(tr("install.sizeNote", ByteCountFormatter.string(fromByteCount: RuntimeInstaller.runtimeBytes + RuntimeInstaller.modelBytes, countStyle: .file), ByteCountFormatter.string(fromByteCount: RuntimeInstaller.freeSpace(), countStyle: .file)))
+                    Text(tr("install.sizeNote", fileSize(RuntimeInstaller.runtimeBytes + RuntimeInstaller.modelBytes), fileSize(RuntimeInstaller.freeSpace())))
                         .font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button(tr("install.button")) { installer.install(model: model) }.buttonStyle(PillButtonStyle(prominent: true))
@@ -201,19 +204,22 @@ struct TextSettings: View {
                 Toggle(tr("text.localOnlyToggle"), isOn: $model.settings.provider.localOnly).labelsHidden().toggleStyle(.switch)
             }
         }
-        LocalTextModelsGroup()
+        SettingsGroup(title: tr("editing.title"), footer: tr("editing.footer")) { EditingModelRow() }
         SettingsGroup(title: tr("text.provider"), footer: tr("text.costFooter")) {
             SettingRow(title: tr("text.instant"), detail: tr("text.instantDetail")) {
                 Toggle(tr("text.instant"), isOn: $model.settings.instantInsert).labelsHidden().toggleStyle(.switch)
             }
             SettingRow(title: tr("text.service")) {
-                Picker(tr("text.service"), selection: $model.settings.provider.kind) {
-                    Text(tr("text.groq")).tag(ProviderKind.groq)
-                    Text("OpenAI").tag(ProviderKind.openAI)
-                    Text(tr("text.compatible")).tag(ProviderKind.compatible)
+                Picker(tr("text.service"), selection: service) {
+                    if model.settings.provider.builtIn || LocalModelServer.installed(LocalModelCatalog.editing) != nil { Text(tr("text.builtIn")).tag(ProviderKind?.none) }
+                    Text("Groq").tag(ProviderKind?.some(.groq))
+                    Text("OpenAI").tag(ProviderKind?.some(.openAI))
+                    Text(tr("text.compatible")).tag(ProviderKind?.some(.compatible))
                 }.labelsHidden().fixedSize()
             }
-            if model.settings.provider.kind == .groq {
+            if model.settings.provider.builtIn {
+                EmptyView()
+            } else if model.settings.provider.kind == .groq {
                 SettingRow(title: tr("text.model"), detail: tr("text.groqModelDetail")) {
                     HStack {
                         TextField(ProviderSettings.recommendedGroqModel, text: $model.settings.provider.groqModel).textFieldStyle(.roundedBorder).frame(width: 200)
@@ -247,30 +253,41 @@ struct TextSettings: View {
                     Toggle(tr("text.noReasoning"), isOn: $model.settings.provider.compatibleNoReasoning).labelsHidden().toggleStyle(.switch)
                 }
             }
-            Divider()
-            SettingRow(title: tr("text.key"), detail: model.hasCredential ? tr("text.keySaved") : tr("text.keyMissing")) {
-                if model.hasCredential {
-                    Button(tr("text.keyRemove"), role: .destructive) { model.removeCredential() }.buttonStyle(PillButtonStyle())
-                } else {
-                    HStack {
-                        SecureField(tr("text.keyPlaceholder"), text: $keyDraft).textFieldStyle(.roundedBorder).frame(width: 200).accessibilityLabel(tr("text.key"))
-                        Button(tr("text.keySave")) { if model.saveCredential(keyDraft) { keyDraft = "" } }.buttonStyle(PillButtonStyle(prominent: true)).disabled(keyDraft.isEmpty)
+            if !model.settings.provider.builtIn {
+                Divider()
+                SettingRow(title: tr("text.key"), detail: model.hasCredential ? tr("text.keySaved") : tr("text.keyMissing")) {
+                    if model.hasCredential {
+                        Button(tr("text.keyRemove"), role: .destructive) { model.removeCredential() }.buttonStyle(PillButtonStyle())
+                    } else {
+                        HStack {
+                            SecureField(tr("text.keyPlaceholder"), text: $keyDraft).textFieldStyle(.roundedBorder).frame(width: 200).accessibilityLabel(tr("text.key"))
+                            Button(tr("text.keySave")) { if model.saveCredential(keyDraft) { keyDraft = "" } }.buttonStyle(PillButtonStyle(prominent: true)).disabled(keyDraft.isEmpty)
+                        }
+                    }
+                }
+                if !model.hasCredential && model.settings.provider.kind == .openAI && FileManager.default.fileExists(atPath: Paths.legacyRoot.path) {
+                    SettingRow(title: tr("text.importLegacy"), detail: tr("text.importLegacyDetail")) {
+                        Button(tr("text.importButton")) { testState = model.importLegacyCredential() ? tr("text.importOK") : tr("text.importNone") }.buttonStyle(PillButtonStyle())
                     }
                 }
             }
-            if !model.hasCredential && model.settings.provider.kind == .openAI && FileManager.default.fileExists(atPath: Paths.legacyRoot.path) {
-                SettingRow(title: tr("text.importLegacy"), detail: tr("text.importLegacyDetail")) {
-                    Button(tr("text.importButton")) { testState = model.importLegacyCredential() ? tr("text.importOK") : tr("text.importNone") }.buttonStyle(PillButtonStyle())
-                }
-            }
             HStack {
-                Button(tr("text.listModels")) { listModels() }.buttonStyle(PillButtonStyle()).disabled(testing)
-                Button(tr("text.test")) { test() }.buttonStyle(PillButtonStyle()).disabled(testing)
+                if !model.settings.provider.builtIn { Button(tr("text.listModels")) { listModels() }.buttonStyle(PillButtonStyle()).disabled(testing) }
+                Button(model.settings.provider.isOnDevice ? tr("text.testLocal") : tr("text.test")) { test() }.buttonStyle(PillButtonStyle()).disabled(testing)
                 if testing { ProgressView().controlSize(.small) }
                 Spacer()
             }
             if let testState { Text(testState).font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
         }
+    }
+
+    /// nil is the model in the app.
+    private var service: Binding<ProviderKind?> {
+        Binding(get: { model.settings.provider.builtIn ? nil : model.settings.provider.kind }, set: { choice in
+            model.useBuiltInEditor(choice == nil)
+            if let choice { model.settings.provider.kind = choice }
+            testState = nil
+        })
     }
 
     private func listModels() {
@@ -416,7 +433,7 @@ struct AdvancedSettings: View {
             "tap installed: \(s.tapInstalled)  tap events seen: \(s.tapReceivedEvents)  secure input: \(s.secureInput)",
             "combo registered: \(s.comboRegistered) conflict: \(s.comboConflict)  switch registered: \(s.switchRegistered)",
             "recognizer: \(model.recognizer)  installation: \(model.whisperInstallation.map { $0.isLegacy ? "legacy (Govori, in place)" : "own" } ?? "none")",
-            "provider: \(model.settings.provider.kind.rawValue) model=\(model.settings.provider.model) localOnly=\(model.settings.provider.localOnly) key=\(model.hasCredential ? "present" : "absent")",
+            "provider: \(model.settings.provider.kind.rawValue) model=\(model.settings.provider.model) builtIn=\(model.settings.provider.builtIn) localOnly=\(model.settings.provider.localOnly) key=\(model.hasCredential ? "present" : "absent")",
         ]
         return lines.joined(separator: "\n")
     }
@@ -430,16 +447,18 @@ struct SpeechModelsGroup: View {
     @State private var confirm: SpeechModel?
 
     var body: some View {
-        let recommended = ModelCatalog.recommendedWhisper(spokenLanguages: Array(Set(model.modes.modes.flatMap(\.spokenLanguages))).sorted(), physicalMemory: ProcessInfo.processInfo.physicalMemory)
+        let recommended = Set(model.modes.modes.map { ModelCatalog.nativeModel(spokenLanguages: $0.spokenLanguages).id })
         SettingsGroup(title: tr("models.speech"), footer: tr("models.speechFooter")) {
-            ForEach(ModelCatalog.all) { entry in
-                ModelRow(entry: entry, recommended: entry.id == recommended.id, installer: installer, confirm: $confirm)
-                if entry.id != ModelCatalog.all.last?.id { Divider() }
+            ForEach(shown) { entry in
+                ModelRow(entry: entry, recommended: recommended.contains(entry.id), installer: installer, confirm: $confirm)
+                if entry.id != shown.last?.id { Divider() }
             }
         }
         .confirmationDialog(confirm.map { tr("models.confirmTitle", tr("model.\($0.id).name")) } ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), presenting: confirm) { entry in
             Button(tr("install.button")) {
-                if entry.engine == .parakeetMLX {
+                if entry.engine == .native {
+                    installer.installNative(entry, model: model)
+                } else if entry.engine == .parakeetMLX {
                     installer.installParakeet(model: model)
                 } else {
                     model.settings.whisperModel = entry.id
@@ -447,12 +466,31 @@ struct SpeechModelsGroup: View {
                 }
             }
         } message: { entry in
-            Text(tr("models.confirmDetail", ByteCountFormatter.string(fromByteCount: Self.downloadSize(entry), countStyle: .file), ByteCountFormatter.string(fromByteCount: RuntimeInstaller.freeSpace(), countStyle: .file)))
+            Text(tr("models.confirmDetail", fileSize(Self.downloadSize(entry)), fileSize(RuntimeInstaller.freeSpace())))
         }
+    }
+
+    /// The engines that need Python are only listed on Macs that already have them: the native
+    /// ones replace them and need far less space and memory.
+    private var shown: [SpeechModel] {
+        ModelCatalog.all.filter { entry in
+            switch entry.engine {
+            case .whisperMLX: WhisperInstallation.installedModel(entry) != nil
+            case .parakeetMLX: ParakeetInstallation.current() != nil
+            default: true
+            }
+        }
+    }
+
+    /// "620 MB" rather than "619.6 MB": these numbers are for choosing, not for accounting.
+    static func rounded(_ bytes: Int64) -> String {
+        let step: Int64 = bytes >= 1_000_000_000 ? 100_000_000 : 10_000_000
+        return fileSize((bytes + step / 2) / step * step)
     }
 
     /// What will actually be downloaded: parts already on this Mac are not counted.
     static func downloadSize(_ entry: SpeechModel) -> Int64 {
+        if entry.engine == .native { return entry.downloadBytes }
         if entry.engine == .parakeetMLX {
             return (ParakeetInstallation.modelPresent() ? 0 : entry.downloadBytes) + (ParakeetInstallation.runtimeReady() ? 0 : RuntimeInstaller.parakeetRuntimeBytes)
         }
@@ -474,8 +512,7 @@ private struct ModelRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(tr("model.\(entry.id).name")).font(DS.Font.body.weight(.semibold))
-                if recommended && entry.engine == .whisperMLX { Tag(text: tr("models.recommended"), color: DS.Palette.signal) }
-                if entry.engine == .parakeetMLX { Tag(text: tr("models.fastest"), color: DS.Palette.success) }
+                if recommended { Tag(text: tr("models.recommended"), color: DS.Palette.signal) }
                 if entry.quality < 2 { Tag(text: tr("models.notTested"), color: DS.Palette.warning) }
                 Spacer()
                 status(installedAt: installedAt, selected: selected)
@@ -483,8 +520,8 @@ private struct ModelRow: View {
             Text(tr("model.\(entry.id).detail")).font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: DS.Space.m) {
                 if entry.engine != .appleOnDevice {
-                    Fact(symbol: "arrow.down.circle", text: ByteCountFormatter.string(fromByteCount: entry.downloadBytes, countStyle: .file))
-                    Fact(symbol: "memorychip", text: tr("models.memory", ByteCountFormatter.string(fromByteCount: entry.memoryEstimateBytes, countStyle: .memory)))
+                    Fact(symbol: "arrow.down.circle", text: SpeechModelsGroup.rounded(entry.downloadBytes))
+                    Fact(symbol: "memorychip", text: tr("models.memory", SpeechModelsGroup.rounded(entry.memoryEstimateBytes)))
                 } else {
                     Fact(symbol: "arrow.down.circle", text: tr("models.systemAsset"))
                 }
@@ -496,7 +533,7 @@ private struct ModelRow: View {
             .foregroundStyle(DS.Palette.secondaryText)
             .help(tr("models.estimatesHelp"))
             if installing { progress }
-            if entry.engine == .parakeetMLX, case .failed(let message) = installer.stage, installer.target == entry.id {
+            if entry.engine != .whisperMLX, case .failed(let message) = installer.stage, installer.target == entry.id {
                 Label(message, systemImage: "exclamationmark.triangle").font(DS.Font.caption).foregroundStyle(DS.Palette.warning)
             }
         }
@@ -506,6 +543,20 @@ private struct ModelRow: View {
 
     @ViewBuilder private func status(installedAt: URL?, selected: Bool) -> some View {
         switch entry.engine {
+        case .native:
+            if NativeInstallation.installed(entry) != nil {
+                let users = model.modes.modes.filter { model.engine(for: $0) == .native && ModelCatalog.nativeModel(spokenLanguages: $0.spokenLanguages).id == entry.id }.count
+                HStack(spacing: 6) {
+                    Text(users > 0 ? tr("models.parakeetModes", users) : tr("models.perMode")).font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText)
+                    Button(tr("engine.remove"), role: .destructive) {
+                        model.stopNative()
+                        RuntimeInstaller.removeNative(entry)
+                        model.warmUpRecognizer()
+                    }.buttonStyle(PillButtonStyle()).disabled(model.isBusy || installer.isRunning)
+                }
+            } else if !installer.isRunning {
+                Button(tr("models.download")) { confirm = entry }.buttonStyle(PillButtonStyle(prominent: recommended)).disabled(model.isBusy)
+            }
         case .parakeetMLX:
             if ParakeetInstallation.current() != nil {
                 let candidates = model.modes.modes.filter { $0.recognizer == .whisper }
@@ -576,70 +627,14 @@ enum Meter {
 }
 
 
-/// Free local editing and learning through Ollama, with sizes before download.
-struct LocalTextModelsGroup: View {
-    @Environment(AppModel.self) private var model
-    @State private var ollama = OllamaService()
-    @State private var confirm: LocalTextModel?
-
-    var body: some View {
-        SettingsGroup(title: tr("ollama.title"), footer: tr("ollama.footer")) {
-            switch ollama.status {
-            case .unknown:
-                ProgressView().controlSize(.small)
-            case .notRunning:
-                Text(tr("ollama.notRunning")).font(DS.Font.body).fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Button(tr("ollama.getIt")) { NSWorkspace.shared.open(URL(string: "https://ollama.com/download")!) }.buttonStyle(PillButtonStyle())
-                    Button(tr("ollama.checkAgain")) { Task { await ollama.refresh() } }.buttonStyle(PillButtonStyle())
-                    Spacer()
-                }
-            case .running(let version):
-                Label(tr("ollama.running", version), systemImage: "checkmark.circle.fill").font(DS.Font.caption).foregroundStyle(DS.Palette.success)
-                ForEach(LocalTextModel.recommended) { entry in
-                    row(entry)
-                }
-                if let error = ollama.error { Label(error, systemImage: "exclamationmark.triangle").font(DS.Font.caption).foregroundStyle(DS.Palette.warning) }
-            }
-        }
-        .task { await ollama.refresh() }
-        .confirmationDialog(confirm.map { tr("ollama.confirmTitle", $0.id) } ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), presenting: confirm) { entry in
-            Button(tr("models.download")) { ollama.pull(entry.id) }
-        } message: { entry in
-            Text(tr("ollama.confirmDetail", ByteCountFormatter.string(fromByteCount: entry.downloadBytes, countStyle: .file), ByteCountFormatter.string(fromByteCount: RuntimeInstaller.freeSpace(), countStyle: .file)))
-        }
-    }
-
-    private func row(_ entry: LocalTextModel) -> some View {
-        let inUse = model.settings.provider.kind == .compatible && model.settings.provider.compatibleModel == entry.id && model.settings.provider.isOnDevice
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Text(entry.id).font(DS.Font.body.weight(.semibold))
-                if entry.testedHere { Text(tr("ollama.tested")).font(.system(size: 10, weight: .semibold)).foregroundStyle(DS.Palette.success) }
-                Spacer()
-                if inUse {
-                    Label(tr("models.inUse"), systemImage: "checkmark.circle.fill").font(DS.Font.caption).foregroundStyle(DS.Palette.success)
-                } else if ollama.isInstalled(entry.id) {
-                    Button(tr("models.use")) { model.settings.provider = OllamaService.providerSettings(for: entry, keeping: model.settings.provider) }.buttonStyle(PillButtonStyle())
-                } else if ollama.pulling == entry.id {
-                    Button(tr("common.cancel")) { ollama.cancel() }.buttonStyle(PillButtonStyle())
-                } else {
-                    Button(tr("models.download")) { confirm = entry }.buttonStyle(PillButtonStyle()).disabled(ollama.pulling != nil)
-                }
-            }
-            Text(tr(entry.noteKey) + " · " + ByteCountFormatter.string(fromByteCount: entry.downloadBytes, countStyle: .file))
-                .font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText).fixedSize(horizontal: false, vertical: true)
-            if ollama.pulling == entry.id { ProgressView(value: ollama.fraction) }
-        }
-    }
-}
-
-
 /// Third-party work Saidright uses, with the attribution its licence asks for. Names and licence
 /// identifiers are not translated.
 enum Credits {
     struct Credit { var name: String; var detail: String }
     static let all = [
+        Credit(name: "Gemma 4 E2B", detail: "© Google LLC · Apache License 2.0. GGUF conversion by Unsloth. Used unmodified; downloaded on request."),
+        Credit(name: "Hy-MT3 1.8B", detail: "© Tencent · Apache License 2.0. Used unmodified; downloaded on request."),
+        Credit(name: "llama.cpp", detail: "© The ggml authors · MIT License. Runs the text models."),
         Credit(name: "NVIDIA Parakeet TDT 0.6B v3", detail: "© NVIDIA Corporation. Licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). MLX conversion: mlx-community/parakeet-tdt-0.6b-v3. Used unmodified; downloaded on request."),
         Credit(name: "parakeet-mlx", detail: "senstella/parakeet-mlx · Apache License 2.0"),
         Credit(name: "OpenAI Whisper (large-v3-turbo, small)", detail: "© OpenAI · MIT License. MLX conversions by mlx-community. Downloaded on request."),
@@ -648,6 +643,5 @@ enum Credits {
         Credit(name: "NumPy, SciPy, Numba, librosa, soundfile, tiktoken, Hugging Face Hub", detail: "BSD / MIT / Apache 2.0 licences; libsndfile LGPL 2.1 (loaded dynamically). Installed from PyPI with pinned hashes."),
         Credit(name: "uv · Python", detail: "Astral uv (MIT / Apache 2.0); CPython via python-build-standalone (PSF License)."),
         Credit(name: "FLEURS (evaluation only)", detail: "Google · CC BY 4.0. Used to measure accuracy; not shipped."),
-        Credit(name: "Ollama models (optional)", detail: "Gemma: Gemma Terms of Use (Google). Qwen3: see its model card. Downloaded by Ollama only when you choose one."),
     ]
 }

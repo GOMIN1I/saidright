@@ -24,6 +24,8 @@ struct CapsuleHint: Equatable {
     enum Display: Equatable {
         case hidden
         case recording
+        /// The translation card while it listens.
+        case translating
         case processing
         case done
         /// Finished, but the text was copied or kept rather than inserted.
@@ -72,6 +74,29 @@ struct CapsuleHint: Equatable {
     var onOpenApp: ((UUID) -> Void)?
     var onApplyCorrection: ((UUID) -> Void)?
 
+    // Translation card, wired by AppModel.
+    private(set) var translation: TranslationCardState?
+    var translationHost: AppleTranslationHost?
+    var onChoosePair: ((TranslationPair) -> Void)?
+    var onChooseStyle: ((TranslationStyle) -> Void)?
+    var onFinishTranslation: (() -> Void)?
+    var onCancelTranslation: (() -> Void)?
+    /// True: the speech model is missing; false: the translation languages are.
+    var onSetUpTranslation: ((Bool) -> Void)?
+
+    func showTranslation(_ card: TranslationCardState) {
+        translation = card
+        show(.translating)
+    }
+
+    func updateTranslation(_ change: (inout TranslationCardState) -> Void) {
+        guard var card = translation else { return }
+        change(&card)
+        if card != translation { translation = card }
+    }
+
+    func pickLanguage(_ side: TranslationPair.Side?) { updateTranslation { $0.picking = side } }
+
     /// The tip's fixes were applied (or could not be): the card's Replace button goes away.
     func markCorrectionHandled(_ recordID: UUID) {
         if hint?.recordID == recordID { hint?.fixable = false }
@@ -79,7 +104,7 @@ struct CapsuleHint: Equatable {
 
     private var hideTask: Task<Void, Never>?
 
-    var isInteractive: Bool { display == .hint || display == .hintMarker }
+    var isInteractive: Bool { display == .hint || display == .hintMarker || display == .translating }
 
     func apply(_ settings: CapsuleSettings) {
         let colors = settings.resolvedColors
@@ -106,13 +131,13 @@ struct CapsuleHint: Equatable {
         hideTask?.cancel()
         folding = false
         if next != .hint { stageTask?.cancel() }
-        if next == .recording { levels = Array(repeating: 0, count: CapsuleMetrics.barCount) }
+        if next == .recording || next == .translating { levels = Array(repeating: 0, count: CapsuleMetrics.barCount) }
         if next != .hint && next != .hintMarker { hint = nil; pinned = false }
         let wasHidden = display == .hidden
         let wasInteractive = isInteractive
         display = next
         announce(next)
-        if wasHidden { onVisibilityChange?(enabled || previewing) }
+        if wasHidden { onVisibilityChange?(enabled || previewing || next == .translating) }
         if wasInteractive != isInteractive { onInteractivityChange?(isInteractive) }
         // Terminal states linger briefly, then leave. Errors stay longer so they can be read.
         let linger: Double? = switch next {
@@ -272,6 +297,7 @@ struct CapsuleHint: Equatable {
     private func announce(_ display: Display) {
         let text: String? = switch display {
         case .recording: tr("capsule.recording")
+        case .translating: tr("translate.listening")
         case .processing: tr("capsule.processing")
         case .done: tr("capsule.done")
         case .doneElsewhere: tr("capsule.doneElsewhere")
@@ -324,7 +350,8 @@ struct CapsuleView: View {
     private var reduceMotion: Bool { systemReduceMotion || model.reduceMotionSetting }
     private var motion: CapsuleMotion { CapsuleMotion(preference: model.motion, reduced: reduceMotion) }
     private var visible: Bool { model.display != .hidden }
-    private var isCard: Bool { model.display == .hint && model.hint != nil }
+    private var translationCard: TranslationCardState? { model.display == .translating ? model.translation : nil }
+    private var isCard: Bool { model.display == .hint && model.hint != nil || translationCard != nil }
 
     var body: some View {
         ZStack(alignment: model.placement == .top ? .top : .bottom) {
@@ -341,11 +368,13 @@ struct CapsuleView: View {
         .animation(motion.change, value: model.display)
         .animation(motion.morph, value: isCard)
         .animation(motion.morph, value: model.hint)
+        .animation(motion.morph, value: model.translation)
+        .modifier(OptionalSessionProvider(host: model.translationHost))
     }
 
     private var tint: Color {
         switch model.display {
-        case .recording: model.recordingColor
+        case .recording, .translating: model.recordingColor
         case .processing, .mode: model.processingColor
         case .done, .doneElsewhere, .hint, .hintMarker: model.doneColor
         case .error: Color(hex: 0xFFB020)
@@ -359,7 +388,12 @@ struct CapsuleView: View {
         let radius = isCard ? CapsuleMetrics.cardRadius : CapsuleMetrics.height * s / 2
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return ZStack {
-            if isCard, let hint = model.hint {
+            if let card = translationCard {
+                TranslationCard(model: model, card: card, ink: inkText, tint: tint, reduceMotion: reduceMotion)
+                    .transition(reduceMotion ? .opacity : .asymmetric(
+                        insertion: .opacity.combined(with: .offset(y: 6)).animation(.easeOut(duration: 0.2).delay(0.1)),
+                        removal: .opacity.animation(.easeIn(duration: 0.09))))
+            } else if isCard, let hint = model.hint {
                 // The body stretches first; the text settles in once there is room for it, so
                 // nothing is seen clipped or overlapping during the morph.
                 HintCard(model: model, hint: hint, ink: inkText)
@@ -457,6 +491,7 @@ struct CapsuleView: View {
     private var accessibilityText: String {
         switch model.display {
         case .recording: tr("capsule.recording")
+        case .translating: tr("translate.title")
         case .processing: tr("capsule.processing")
         case .done: tr("capsule.done")
         case .doneElsewhere: tr("capsule.doneElsewhere")
@@ -489,6 +524,8 @@ struct CapsuleSurface<S: InsettableShape>: View {
         } else if style == .glass, #available(macOS 26.0, *) {
             Color.clear
                 .glassEffect(.regular.tint(tint.opacity(card ? 0.06 : 0.16 * max(0.4, glow))), in: shape)
+                // Cards carry sentences: the window's own tone keeps them readable over anything.
+                .overlay(shape.fill(DS.Brand.canvas.opacity(card ? 0.72 : 0)))
                 .overlay(shape.strokeBorder(Color.white.opacity(highContrast ? 0.55 : 0), lineWidth: 1))
         } else if style == .glass {
             shape.fill(.regularMaterial)
@@ -576,8 +613,7 @@ struct HintCard: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
         .frame(width: CapsuleMetrics.cardWidth, alignment: .leading)
-        .environment(\.colorScheme, ink ? .dark : .light)
-        .modifier(InheritScheme(enabled: !ink))
+        .cardScheme(ink: ink)
     }
 
     private var primary: Color { ink ? .white.opacity(0.92) : .primary }
@@ -657,12 +693,21 @@ struct HintCard: View {
     }
 }
 
-/// Glass cards follow the window theme set on the hosting view rather than forcing light.
-private struct InheritScheme: ViewModifier {
-    var enabled: Bool
+extension View {
+    /// Ink cards are always dark; glass ones follow the theme.
+    func cardScheme(ink: Bool) -> some View { modifier(CardScheme(ink: ink)) }
+}
+
+private struct CardScheme: ViewModifier {
+    var ink: Bool
     @Environment(\.capsuleScheme) private var scheme
+    func body(content: Content) -> some View { content.environment(\.colorScheme, ink ? .dark : scheme) }
+}
+
+private struct OptionalSessionProvider: ViewModifier {
+    var host: AppleTranslationHost?
     func body(content: Content) -> some View {
-        if enabled { content.environment(\.colorScheme, scheme) } else { content }
+        if let host { content.modifier(TranslationSessionProvider(host: host, window: false)) } else { content }
     }
 }
 
@@ -747,7 +792,7 @@ struct CardButtonStyle: ButtonStyle {
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(Capsule().fill(prominent ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle((ink ? Color.white : Color.primary).opacity(configuration.isPressed ? 0.18 : 0.1))))
+            .background(Capsule().fill(prominent ? AnyShapeStyle(DS.Brand.coralAction) : AnyShapeStyle((ink ? Color.white : Color.primary).opacity(configuration.isPressed ? 0.18 : 0.1))))
             .foregroundStyle(prominent ? AnyShapeStyle(.white) : AnyShapeStyle(ink ? Color.white.opacity(0.9) : Color.primary))
             .opacity(enabled ? 1 : 0.45)
             .contentShape(Capsule())
@@ -780,7 +825,7 @@ struct CapsuleBars: View {
     private func height(_ i: Int, t: TimeInterval) -> CGFloat {
         let minH = CapsuleMetrics.minBar, maxH = CapsuleMetrics.maxBar
         switch model.display {
-        case .recording:
+        case .recording, .translating:
             // Real input level: newest sample in the middle, older ones spreading outwards.
             let center = CapsuleMetrics.barCount / 2
             let age = abs(i - center)

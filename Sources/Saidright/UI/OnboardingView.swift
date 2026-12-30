@@ -19,7 +19,7 @@ struct OnboardingView: View {
     @State private var learningLanguage = "en"
     @State private var explanationLanguage: String?
     @State private var installer = RuntimeInstaller()
-    private let steps = 7
+    private let steps = 8
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -48,8 +48,9 @@ struct OnboardingView: View {
                     case 1: languages
                     case 2: learningStep
                     case 3: recognizer
-                    case 4: permissions
-                    case 5: tryIt
+                    case 4: translation
+                    case 5: permissions
+                    case 6: tryIt
                     default: modesStep
                     }
                 }
@@ -65,7 +66,7 @@ struct OnboardingView: View {
                 Spacer()
                 if step == 2 && !learning { Button(tr("onb.learn.skip")) { next() }.buttonStyle(PillButtonStyle()) }
                 Button(step == steps - 1 ? tr("onb.finish") : tr("onb.next")) { next() }
-                    .buttonStyle(PillButtonStyle(prominent: true, warm: step == steps - 1))
+                    .buttonStyle(PillButtonStyle(prominent: true))
                     .keyboardShortcut(.defaultAction)
                     .disabled(step == 1 && spoken.isEmpty)
             }
@@ -212,26 +213,27 @@ struct OnboardingView: View {
     private var recognizer: some View {
         VStack(alignment: .leading, spacing: DS.Space.l) {
             Text(tr("onb.asr.title")).font(DS.Font.headline)
-            if model.whisperInstallation != nil {
-                // Assets shared with another app are described as found, never as installed by Saidright.
-                Label(model.whisperInstallation?.isLegacy == true ? tr("onb.asr.foundShared") : tr("onb.asr.ready"), systemImage: "checkmark.circle.fill").foregroundStyle(DS.Palette.success).fixedSize(horizontal: false, vertical: true)
-                Text(tr("engine.whisperFacts")).font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText).fixedSize(horizontal: false, vertical: true)
-                if model.whisperInstallation?.isLegacy == true {
-                    Text(tr("onb.asr.sharedNote")).font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText).fixedSize(horizontal: false, vertical: true)
-                }
+            let entry = ModelCatalog.nativeModel(spokenLanguages: spoken)
+            if NativeInstallation.installed(entry) != nil {
+                Label(tr("onb.asr.ready"), systemImage: "checkmark.circle.fill").foregroundStyle(DS.Palette.success).fixedSize(horizontal: false, vertical: true)
+                Text(tr("model.\(entry.id).detail")).font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(tr("onb.asr.recommend")).font(DS.Font.body).fixedSize(horizontal: false, vertical: true)
-                Text(tr("install.sizeNote", ByteCountFormatter.string(fromByteCount: RuntimeInstaller.runtimeBytes + RuntimeInstaller.modelBytes, countStyle: .file), ByteCountFormatter.string(fromByteCount: RuntimeInstaller.freeSpace(), countStyle: .file)))
+                Text(tr("onb.asr.recommend", tr("model.\(entry.id).name"), SpeechModelsGroup.rounded(entry.memoryEstimateBytes))).font(DS.Font.body).fixedSize(horizontal: false, vertical: true)
+                if let shared = model.whisperInstallation, shared.isLegacy {
+                    // Assets shared with another app are described as found, never as installed by Saidright.
+                    Text(tr("onb.asr.foundShared")).font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText).fixedSize(horizontal: false, vertical: true)
+                }
+                Text(tr("install.sizeNote", SpeechModelsGroup.rounded(entry.downloadBytes), fileSize(RuntimeInstaller.freeSpace())))
                     .font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText)
                 Text(tr("onb.asr.network")).font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText).fixedSize(horizontal: false, vertical: true)
                 if installer.isRunning {
                     ProgressView(value: { if case .downloadingModel(let f) = installer.stage { return f } else { return nil } }())
                     Button(tr("common.cancel")) { installer.cancel() }.buttonStyle(PillButtonStyle())
                 } else {
-                    Button(tr("install.button")) { installer.install(model: model) }.buttonStyle(PillButtonStyle(prominent: true))
+                    Button(tr("install.button")) { installer.installNative(entry, model: model) }.buttonStyle(PillButtonStyle(prominent: true))
                     if case .failed(let m) = installer.stage {
                         Text(m).font(DS.Font.caption).foregroundStyle(DS.Palette.warning)
-                        Button(tr("install.retry")) { installer.install(model: model) }.buttonStyle(PillButtonStyle())
+                        Button(tr("install.retry")) { installer.installNative(entry, model: model) }.buttonStyle(PillButtonStyle())
                     }
                 }
                 if AppleDictation.isAvailable {
@@ -240,6 +242,16 @@ struct OnboardingView: View {
                 }
             }
             Text(tr("onb.asr.more")).font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var translation: some View {
+        VStack(alignment: .leading, spacing: DS.Space.l) {
+            Text(tr("onb.translate.title")).font(DS.Font.headline)
+            Text(tr("onb.translate.body", ShortcutFormatter.combo(code: model.settings.hotkeys.translateKeyCode, modifiers: model.settings.hotkeys.translateModifiers))).font(DS.Font.body).fixedSize(horizontal: false, vertical: true)
+            TranslationPairPicker()
+            TranslationModelRow {}
+            Text(tr("onb.translate.later")).font(DS.Font.caption).foregroundStyle(DS.Palette.secondaryText).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -298,6 +310,8 @@ struct OnboardingView: View {
                     }
                 }
             }
+            Divider()
+            EditingModelRow()
         }
     }
 }
@@ -311,7 +325,7 @@ struct ProgressDots: View {
         HStack(spacing: 5) {
             ForEach(0..<count, id: \.self) { i in
                 Capsule()
-                    .fill(i == current ? (onDark ? AnyShapeStyle(Color.white) : brand ? AnyShapeStyle(DS.Brand.warm) : AnyShapeStyle(Surface.accent(brand))) : AnyShapeStyle(onDark ? Color.white.opacity(0.28) : Color.primary.opacity(0.16)))
+                    .fill(i == current ? (onDark ? AnyShapeStyle(Color.white) : AnyShapeStyle(Surface.accent(brand))) : AnyShapeStyle(onDark ? Color.white.opacity(0.28) : Color.primary.opacity(0.16)))
                     .frame(width: i == current ? 18 : 6, height: 6)
             }
         }
@@ -377,8 +391,8 @@ struct WrapLayout: Layout {
     }
 }
 
-/// The first thing a new person sees: the icon's indigo, the mark floating in it, and two soft
-/// lights (voice blue and the cursor's coral) drifting slowly behind it. Still with Reduce Motion.
+/// The first thing a new person sees: the icon's mark floating over Saidright's living silk.
+/// Still with Reduce Motion.
 struct OnboardingHero: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.brandTint) private var brand
@@ -387,17 +401,14 @@ struct OnboardingHero: View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
             let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
             ZStack {
-                if brand { DS.Brand.tile } else { LinearGradient(colors: [Color(white: 0.24), Color(white: 0.1)], startPoint: .top, endPoint: .bottom) }
-                RadialGradient(colors: [DS.Brand.voice.opacity(0.55), .clear], center: UnitPoint(x: 0.3 + 0.12 * sin(t * 0.35), y: 0.65 + 0.1 * cos(t * 0.27)), startRadius: 0, endRadius: 260)
-                    .blendMode(.screen)
-                RadialGradient(colors: [DS.Brand.rose.opacity(0.34), .clear], center: UnitPoint(x: 0.78 + 0.08 * cos(t * 0.31), y: 0.3 + 0.1 * sin(t * 0.23)), startRadius: 0, endRadius: 200)
-                    .blendMode(.screen)
+                if brand { Iridescence(strength: 1.25) } else { Color(white: 0.14) }
                 AppIconArt.Glyph(variant: .standard, size: 150)
                     .shadow(color: .black.opacity(0.35), radius: 18, y: 10)
                     .scaleEffect(1 + 0.012 * sin(t * 1.1))
                     .offset(y: 14 + 3 * sin(t * 0.8))
             }
         }
+        .environment(\.colorScheme, .dark)
         .clipped()
         .accessibilityHidden(true)
     }

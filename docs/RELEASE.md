@@ -26,7 +26,7 @@ Users then open the app once via System Settings → Privacy & Security → Open
 3. Package: `SAIDRIGHT_DMG_LABEL="" scripts/make-dmg.sh` creates `dist/Saidright-<version>.dmg`. Without the variable the file is named `…-dev-preview-unnotarized.dmg` so a local build cannot be mistaken for a release.
 4. Notarize: `xcrun notarytool submit dist/Saidright-<version>.dmg --keychain-profile <profile> --wait`, then `xcrun stapler staple dist/Saidright-<version>.dmg`.
 5. Verify on a clean macOS account: `spctl -a -vv build/Saidright.app`, first-run onboarding, runtime install, permissions.
-6. GitHub Release notes must state: version, macOS 14+ and **Apple silicon only**, DMG size, that the recogniser (~2.3 GB) is downloaded inside the app, that cloud editing is optional and billed by the provider, and known limitations from `docs/TESTING.md`.
+6. GitHub Release notes must state: version, macOS 14+ and **Apple silicon only**, DMG size, that the models are downloaded inside the app (0.47 GB for speech, 1.35 GB for translation, 2.6 GB for corrections; each is optional except speech), that cloud editing is optional and billed by the provider, and known limitations from `docs/TESTING.md`.
 
 Never instruct users to disable Gatekeeper or SIP. If notarization is not available, label the build “unsigned developer preview” and explain right-click → Open.
 

@@ -20,8 +20,10 @@ public struct DictationRecord: Codable, Identifiable, Equatable, Sendable {
     public var transcriptConfirmed: Bool
     public var feedback: Feedback?
     public var editNote: String?
+    /// Set when `edited` is a translation rather than an edited version of the same words.
+    public var translation: TranslationPair?
 
-    public init(id: UUID, date: Date = Date(), modeName: String, modeSymbol: String, raw: String, edited: String?, detectedLanguage: String?, audioFile: String?, timing: SessionTiming, delivery: String, transcriptConfirmed: Bool = false, feedback: Feedback? = nil, editNote: String? = nil) {
+    public init(id: UUID, date: Date = Date(), modeName: String, modeSymbol: String, raw: String, edited: String?, detectedLanguage: String?, audioFile: String?, timing: SessionTiming, delivery: String, transcriptConfirmed: Bool = false, feedback: Feedback? = nil, editNote: String? = nil, translation: TranslationPair? = nil) {
         self.id = id
         self.date = date
         self.modeName = modeName
@@ -33,6 +35,7 @@ public struct DictationRecord: Codable, Identifiable, Equatable, Sendable {
         self.timing = timing
         self.delivery = delivery
         self.transcriptConfirmed = transcriptConfirmed
+        self.translation = translation
         self.feedback = feedback
         self.editNote = editNote
     }

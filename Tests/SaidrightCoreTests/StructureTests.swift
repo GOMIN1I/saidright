@@ -16,6 +16,8 @@ import Testing
         #expect(SmartStructure.worthAsking("Сначала открой проект, потом запусти тесты, затем отправь отчёт."))
         #expect(!SmartStructure.worthAsking("Я думаю, нам стоит перенести созвон на завтра."))
         #expect(!SmartStructure.worthAsking("Ok, thanks!"))
+        for prose in ["Посмотри, пожалуйста, когда будет время.", "Я сделал новую ветку and push the changes. Посмотри, пожалуйста, когда будет время.", "Мне кажется, что вторая версия спокойнее, но первая лучше запоминается.", "Honestly, I think that, if we wait, it gets worse."] { #expect(!SmartStructure.worthAsking(prose), "\(prose)") }
+        for list in ["Нужно купить молоко, хлеб, сыр и яйца.", "Позвони Марине. Отправь счёт клиенту. Забронируй столик на вечер.", "Wir brauchen Brot, Käse und Wein für heute.", "Мне нужно сделать три вещи: написать отчёт, проверить почту, позвонить в банк."] { #expect(SmartStructure.worthAsking(list), "\(list)") }
     }
 
     @Test func spokenTableRequestIsRecognised() {

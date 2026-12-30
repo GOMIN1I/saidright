@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import SaidrightCore
+import SaidrightSpeech
 
 /// What the main window shows about the latest dictation.
 struct SessionResult: Equatable {
@@ -21,6 +22,7 @@ struct SessionResult: Equatable {
     var learningLanguage: String
     var audioFile: String?
     var transcriptConfirmed = false
+    var translation: TranslationPair?
 
     enum FeedbackState: Equatable { case none, running, ready, failed(String), skippedNoProvider }
 }
@@ -45,7 +47,7 @@ struct Notice: Equatable, Identifiable {
 @MainActor @Observable final class AppModel {
     // MARK: Stored state
     var settings: AppSettings { didSet { if settings != oldValue { settingsChanged(from: oldValue) } } }
-    var modes: ModeLibrary { didSet { if modes != oldValue { JSONFile.save(modes, to: "modes.json"); if modes.modes.map(\.recognizer) != oldValue.modes.map(\.recognizer) { warmUpParakeetIfUsed() } } } }
+    var modes: ModeLibrary { didSet { if modes != oldValue { JSONFile.save(modes, to: "modes.json"); if modes.modes.map(\.recognizer) != oldValue.modes.map(\.recognizer) { warmUpParakeetIfUsed() }; if modes.activeModeID != oldValue.activeModeID { warmUpNativeForActiveMode() } } } }
     private(set) var history: HistoryStore
 
     // MARK: Live state
@@ -67,9 +69,21 @@ struct Notice: Equatable, Identifiable {
     private let hotkeys = HotkeyService()
     private let recorder = AudioRecorder()
     private let whisper = WhisperEngine()
+    /// Recognition inside the app; replaces both Python workers once its model is installed.
+    private let native = NativeEngine(speechDetector: Bundle.main.url(forResource: "silero-vad", withExtension: "bin"))
     /// A second resident worker for modes that use Parakeet; started only when such a mode is used.
     private let parakeet = WhisperEngine()
     private let delivery = TextDelivery()
+    private let translator = AppleTranslator()
+    private let localModels = LocalModelServer()
+    /// With enough memory the editing model stays loaded next to the translation model. On a
+    /// small Mac they take turns.
+    @ObservationIgnored private lazy var editingModels = ProcessInfo.processInfo.physicalMemory > 12_000_000_000 ? LocalModelServer() : localModels
+    /// Kept here, so a download goes on when the settings window shows something else.
+    let translationInstaller = RuntimeInstaller()
+    let editingInstaller = RuntimeInstaller()
+    func stopLocalModels() async { await localModels.stop(); await editingModels.stop() }
+    var translationHost: AppleTranslationHost { translator.host }
     private var capsuleController: CapsuleController?
     private var machine = SessionMachine()
     private var sessionTask: Task<Void, Never>?
@@ -77,6 +91,7 @@ struct Notice: Equatable, Identifiable {
     private var timing = SessionTiming()
     private var maxDurationTimer: Timer?
     private var aheadTimer: Timer?
+    private var recordingURL: URL?
     private var aheadRunning = false
     /// Seconds of the current recording already recognised ahead (for the session log).
     private var aheadSeconds = 0.0
@@ -123,6 +138,15 @@ struct Notice: Equatable, Identifiable {
         capsule.onVerdict = { [weak self] record, item, verdict in self?.setVerdict(verdict, for: item, record: record) }
         capsule.onOpenApp = { _ in WindowRouter.show("main") }
         capsule.onApplyCorrection = { [weak self] record in self?.applyCorrection(record, strict: false) }
+        capsule.translationHost = translator.host
+        capsule.onChoosePair = { [weak self] in self?.chooseTranslationPair($0) }
+        capsule.onChooseStyle = { [weak self] in self?.chooseTranslationStyle($0) }
+        capsule.onFinishTranslation = { [weak self] in self?.stopRecording() }
+        capsule.onCancelTranslation = { [weak self] in self?.cancel() }
+        capsule.onSetUpTranslation = { [weak self] speech in
+            self?.cancel(silently: true)
+            SettingsRouter.open(speech ? .recognition : .translation)
+        }
         applyAppearance()
         DistributedNotificationCenter.default().addObserver(forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in try? await Task.sleep(for: .milliseconds(100)); self?.applyAppearance() }
@@ -239,11 +263,170 @@ struct Notice: Equatable, Identifiable {
             if isBusy { cancel() }
         case .lastTip:
             toggleLastTip()
+        case .translate:
+            toggleTranslation()
         case .switchMode:
             guard !isBusy else { return }
             modes.activateNext()
             capsule.flashMode(activeMode.name, symbol: activeMode.symbol)
         }
+    }
+
+    // MARK: Translation
+
+    /// The pair used last, or a first guess from the Mac's languages.
+    var translationPair: TranslationPair {
+        settings.translation.pair ?? .initial(preferred: Self.defaultSpokenLanguages())
+    }
+
+    /// First press opens the card and listens, the next one finishes.
+    func toggleTranslation() {
+        if phase == .recording, machine.current?.translation != nil { stopRecording() }
+        else if isBusy { capsule.nudge() }
+        else { startRecording(trigger: .hotkey, translating: translationPair) }
+    }
+
+    private func translationMode(_ pair: TranslationPair) -> Mode {
+        // Test copies never write into other apps.
+        let test = Self.isQAInstance || recorder.usesTestAudio
+        let style = settings.translation.style
+        return Mode(name: style == .asSaid ? pair.shortLabel : "\(pair.shortLabel) · \(style.title)", symbol: "character.bubble", spokenLanguages: [pair.from], cleanup: .off, learning: .off, output: test ? .keep : .insert)
+    }
+
+    /// From the card (also while speaking) or from settings.
+    func chooseTranslationPair(_ pair: TranslationPair) {
+        let before = translationPair
+        settings.translation.pair = pair
+        guard pair != before, let current = machine.current, current.translation != nil, phase == .recording else { return }
+        let mode = translationMode(pair)
+        guard machine.retarget(mode: mode, translation: pair) else { return }
+        if pair.from != before.from, let url = recordingURL { startRecognizingAhead(url, mode: mode) }
+        capsule.updateTranslation { $0.pair = pair; $0.route = nil; $0.needsSpeechModel = recognizerProblem(for: mode) != nil }
+        prepareTranslation(pair)
+    }
+
+    /// How the translation is written. Also while speaking; what was said is not affected.
+    func chooseTranslationStyle(_ style: TranslationStyle) {
+        guard style != settings.translation.style else { return }
+        settings.translation.style = style
+        guard let pair = machine.current?.translation, phase == .recording, machine.retarget(mode: translationMode(pair), translation: pair) else { return }
+        capsule.updateTranslation { $0.style = style; $0.route = nil }
+        prepareTranslation(pair)
+    }
+
+    /// Writes the styles: the model in the app when it is there, so the text stays on this Mac,
+    /// otherwise the person's text service.
+    private func styleProvider() -> TextProvider? {
+        if LocalModelServer.installed(LocalModelCatalog.editing) != nil { return builtInProvider() }
+        let missingKey = provider.requiresCredential && !hasCredential, blocked = provider.localOnly && !provider.isOnDevice
+        guard !provider.builtIn, provider.isConfigured, !missingKey, !blocked else { return nil }
+        return try? makeProvider()
+    }
+
+    /// Finds out what will translate and loads it while the person speaks.
+    private func prepareTranslation(_ pair: TranslationPair) {
+        let style = settings.translation.style
+        Task { [weak self] in
+            guard let self else { return }
+            let route = await self.translationRoute(pair, style: style)
+            guard self.machine.current?.translation == pair, self.settings.translation.style == style else { return }
+            self.capsule.updateTranslation { $0.route = route }
+            switch route {
+            case .model where style.needsEditor:
+                self.feedbackTask?.cancel() // one request at a time, see warmUpProvider
+                await self.editingModels.prepare(LocalModelCatalog.editing, prompt: try? JSONSerialization.data(withJSONObject: StyledTranslation.warmUpBody(pair, style)))
+            case .model, .styleMissing: await self.localModels.prepare(LocalModelCatalog.translation)
+            case .onDevice: self.translator.prepare(pair)
+            case .provider:
+                self.warmUpProvider()
+            default: break
+            }
+        }
+    }
+
+    /// On this Mac first: the translation model, then macOS. A provider only helps out where
+    /// neither can translate.
+    func translationRoute(_ pair: TranslationPair, style: TranslationStyle = .asSaid, withoutModel: Bool = false) async -> TranslationRoute {
+        if style.needsEditor {
+            guard let writer = styleProvider() else { return .styleMissing }
+            return writer.settings.builtIn ? .model : .provider(name: writer.settings.displayName, local: writer.settings.isOnDevice)
+        }
+        if !withoutModel, LocalModelServer.installed(LocalModelCatalog.translation) != nil { return .model }
+        let apple = await AppleTranslator.availability(pair)
+        if apple == .ready { return .onDevice }
+        let missingKey = provider.requiresCredential && !hasCredential, blocked = provider.localOnly && !provider.isOnDevice
+        if provider.isConfigured, !missingKey, !blocked { return .provider(name: provider.displayName, local: provider.isOnDevice) }
+        return apple == .needsDownload ? .languagesMissing : .unavailable
+    }
+
+    /// The dictation in the other language: in the chosen style, and as a list or table when one
+    /// was asked for. `styled` is false when the style did not work out and the plain
+    /// translation is used instead.
+    private func translate(_ text: String, pair: TranslationPair, style: TranslationStyle, flavor: TextFlavor) async throws -> (text: String, styled: Bool) {
+        let layout = SpokenLayout.parse(text)
+        func render(_ blocks: [SmartStructure.Block]) -> String { SmartStructure.render(title: "", blocks: blocks, flavor: flavor) }
+        if style.needsEditor, let writer = styleProvider() {
+            do {
+                if let layout {
+                    var complete = true
+                    let blocks = try await SpokenLayout.mapped(layout) { strings in
+                        guard let out = try await StyledTranslation.write(strings, pair: pair, style: style, provider: writer) else { complete = false; return strings }
+                        return out
+                    }
+                    if complete { return (render(blocks), true) }
+                } else if let result = try await StyledTranslation.write(text, pair: pair, style: style, provider: writer) { return (result, true) }
+                Log.error("translation style: answer not used")
+            } catch is CancellationError { throw CancellationError() } catch {
+                if Task.isCancelled { throw CancellationError() }
+                Log.error("translation style failed: \(type(of: error))")
+            }
+        }
+        guard let layout else { return (try await translate(text, pair: pair), !style.needsEditor) }
+        let blocks = try await SpokenLayout.mapped(layout) { try await self.translate(strings: $0, pair: pair) }
+        return (render(blocks), !style.needsEditor)
+    }
+
+    /// Entries of a list or table: together, so every word has its context, or one by one when
+    /// the answer has other lines than the question.
+    private func translate(strings: [String], pair: TranslationPair) async throws -> [String] {
+        let joined = strings.joined(separator: "\n")
+        if strings.count > 1, joined.count <= 1200 {
+            let lines = try await translate(joined, pair: pair).split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            if lines.count == strings.count { return lines }
+        }
+        var out: [String] = []
+        for string in strings { out.append(try await translate(string, pair: pair)) }
+        return out
+    }
+
+    private func translate(_ text: String, pair: TranslationPair) async throws -> String {
+        if LocalModelServer.installed(LocalModelCatalog.translation) != nil {
+            if let result = try await translateWithModel(text, pair: pair) { return result }
+            Log.error("translation model failed; using macOS or the provider")
+        }
+        let result: String
+        switch await translationRoute(pair, withoutModel: true) {
+        case .model, .styleMissing: throw TranslationFailure.failed // excluded above
+        case .onDevice: result = try await translator.translate(text, pair: pair)
+        case .provider: result = try await TextTranslator.translate(text, pair: pair, provider: makeProvider())
+        case .languagesMissing: throw TranslationFailure.languagesMissing
+        case .unavailable: throw TranslationFailure.unavailable
+        }
+        guard TextTranslator.isPlausible(result, of: text, pair: pair) else { throw TranslationFailure.rejected }
+        return result
+    }
+
+    /// nil when the model could not do it, so something else can.
+    private func translateWithModel(_ text: String, pair: TranslationPair) async throws -> String? {
+        var result = ""
+        for piece in TextTranslator.pieces(text) {
+            do {
+                let body = try JSONSerialization.data(withJSONObject: TranslationModelPrompt.body(piece.text, pair: pair))
+                guard let answer = TranslationModelPrompt.answer(try await localModels.complete(body, model: LocalModelCatalog.translation)), TextTranslator.isPlausible(answer, of: piece.text, pair: pair) else { return nil }
+                result += answer + piece.separator
+            } catch is CancellationError { throw CancellationError() } catch let error as URLError where error.code == .cancelled { throw CancellationError() } catch { return nil }
+        }
+        return result
     }
 
     /// QA only: a hotkey-style session that stops itself after `seconds`.
@@ -258,10 +441,10 @@ struct Notice: Equatable, Identifiable {
 
     /// Starts recording for the active mode. `provisional` hides the capsule briefly so a
     /// press that turns into a shortcut leaves no visual trace.
-    func startRecording(trigger: SessionTrigger, provisional: Bool = false) {
+    func startRecording(trigger: SessionTrigger, provisional: Bool = false, translating pair: TranslationPair? = nil) {
         guard !isBusy else { return }
         notice = nil
-        let mode = activeMode
+        let mode = pair.map(translationMode) ?? activeMode
         if let problem = recognizerProblem(for: mode) { notice = problem; NSApp.sendAction(#selector(AppDelegate.showMainWindow), to: nil, from: nil); return }
         switch recorder.usesTestAudio ? .granted : permissions.microphone {
         case .notDetermined:
@@ -276,7 +459,7 @@ struct Notice: Equatable, Identifiable {
         }
         let destination = trigger == .hotkey ? delivery.captureDestination() : nil
         let fallbackDestination = trigger == .button ? delivery.lastExternalDestination() : nil
-        let snapshot = SessionSnapshot(mode: mode, trigger: trigger, destination: destination)
+        let snapshot = SessionSnapshot(mode: mode, trigger: trigger, destination: destination, translation: pair)
         guard machine.begin(snapshot) else { return }
         offerDestination = fallbackDestination
         phase = machine.phase
@@ -291,16 +474,20 @@ struct Notice: Equatable, Identifiable {
         timing.recordingStarted = Date()
         recordingStarted = timing.recordingStarted
         advance(snapshot.id, .recording)
+        self.recordingURL = recordingURL
         startRecognizingAhead(recordingURL, mode: mode)
         if mode.cleanup.usesEditor || mode.learning.runsAutomatically {
-            let provider = provider
-            Task.detached(priority: .utility) { await TextProvider.warmUp(provider) }
+            warmUpProvider(for: mode)
         }
         Sound.play(.start, enabled: settings.playSounds)
         capsule.modeName = mode.name
         capsule.modeSymbol = mode.symbol
         capsuleDelay?.cancel()
-        if provisional {
+        if let pair {
+            let hk = settings.hotkeys
+            capsule.showTranslation(.init(pair: pair, style: settings.translation.style, shortcut: hk.translateEnabled ? ShortcutFormatter.combo(code: hk.translateKeyCode, modifiers: hk.translateModifiers) : ""))
+            prepareTranslation(pair)
+        } else if provisional {
             capsuleDelay = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(220))
                 guard let self, !Task.isCancelled, self.machine.isCurrent(snapshot.id), self.phase == .recording else { return }
@@ -384,7 +571,10 @@ struct Notice: Equatable, Identifiable {
         }
 
         // 2. Optional editing. With cleanup off, no provider is contacted.
-        var edit = EditResult(output: raw, edited: nil, issues: [], failure: nil)
+        // Hesitation sounds and accidental repetitions go at once, by fixed rules.
+        let spoken = mode.cleanup.usesEditor || snapshot.translation != nil ? QuickCleanup.clean(raw, rules: mode.rules) : raw
+        let start = spoken.isEmpty ? raw : spoken
+        var edit = EditResult(output: start, edited: nil, issues: [], failure: nil)
         // Instant insert: the transcript goes in right away and the edit replaces it later.
         var firstOutcome: DeliveryOutcome?
         var firstInserted: Date?
@@ -393,12 +583,30 @@ struct Notice: Equatable, Identifiable {
             // Lists are written as Markdown only for apps that show it (TextFlavor).
             let flavor = mode.output == .insert && snapshot.trigger == .hotkey ? TextFlavor.forApp(bundleID: snapshot.destination?.bundleID) : .markdown
             if settings.instantInsert, mode.output == .insert, snapshot.trigger == .hotkey, snapshot.destination != nil {
-                let editing = Task { await TextPipeline.edit(raw: raw, mode: mode, flavor: flavor, provider: { try self.makeProvider() }) }
-                firstOutcome = await delivery.deliver(raw, to: snapshot.destination, restoreClipboard: settings.restoreClipboard)
+                let editing = Task { await TextPipeline.edit(raw: start, mode: mode, flavor: flavor, provider: { try self.makeProvider() }) }
+                firstOutcome = await delivery.deliver(start, to: snapshot.destination, restoreClipboard: settings.restoreClipboard)
                 firstInserted = Date()
                 edit = await editing.value
             } else {
-                edit = await TextPipeline.edit(raw: raw, mode: mode, flavor: flavor, provider: { try self.makeProvider() })
+                edit = await TextPipeline.edit(raw: start, mode: mode, flavor: flavor, provider: { try self.makeProvider() })
+            }
+            guard machine.isCurrent(id), !Task.isCancelled else { return }
+        }
+        if let pair = snapshot.translation {
+            advance(id, .editing)
+            do {
+                let flavor = mode.output == .insert ? TextFlavor.forApp(bundleID: snapshot.destination?.bundleID) : .markdown
+                let result = try await translate(start, pair: pair, style: settings.translation.style, flavor: flavor)
+                edit = EditResult(output: result.text, edited: result.text, issues: [], failure: nil)
+                if !result.styled { notice = Notice(text: tr("translate.style.plain"), action: .none) }
+            } catch {
+                guard machine.isCurrent(id), !Task.isCancelled else { return }
+                // Nothing is inserted in the wrong language; what was said stays in the history.
+                timing.editingEnded = Date()
+                fail(id, message: Self.message(forTranslation: error))
+                saveRecord(id: id, mode: mode, raw: raw, edit: nil, languages: transcript.languages, audioFile: nil, delivery: "translationFailed")
+                try? FileManager.default.removeItem(at: recording.url)
+                return
             }
             guard machine.isCurrent(id), !Task.isCancelled else { return }
         }
@@ -414,10 +622,10 @@ struct Notice: Equatable, Identifiable {
             if let first = firstOutcome, let destination = snapshot.destination {
                 if !first.isInsertion {
                     delivery.copy(edit.output)
-                } else if edit.output != raw, !(await delivery.replaceDelivered(raw, with: edit.output, html: html, destination: destination, restoreClipboard: settings.restoreClipboard)) {
+                } else if edit.output != start, !(await delivery.replaceDelivered(start, with: edit.output, html: html, destination: destination, restoreClipboard: settings.restoreClipboard)) {
                     // Something changed in the field: the transcript stays, the edit is in the result.
                     notice = Notice(text: tr("notice.instantKept"), action: .none)
-                    edit.output = raw
+                    edit.output = start
                 }
                 outcome = first
             } else if snapshot.trigger == .hotkey, snapshot.destination != nil {
@@ -440,9 +648,9 @@ struct Notice: Equatable, Identifiable {
 
         let keepAudio = settings.retention.keepAudio && settings.retention.keepText
         if !keepAudio { try? FileManager.default.removeItem(at: recording.url) }
-        result = SessionResult(recordID: id, modeName: mode.name, raw: raw, edited: edit.edited, output: edit.output, outcome: outcome, editFailure: edit.failure, editIssues: edit.issues, destination: snapshot.destination ?? offerDestination, languages: transcript.languages, timing: timing, feedback: nil, feedbackState: .none, learningLevel: mode.learning, learningLanguage: mode.learningLanguage, audioFile: keepAudio ? fileName : nil)
+        result = SessionResult(recordID: id, modeName: mode.name, raw: raw, edited: edit.edited, output: edit.output, outcome: outcome, editFailure: edit.failure, editIssues: edit.issues, destination: snapshot.destination ?? offerDestination, languages: transcript.languages, timing: timing, feedback: nil, feedbackState: .none, learningLevel: mode.learning, learningLanguage: mode.learningLanguage, audioFile: keepAudio ? fileName : nil, translation: snapshot.translation)
         if let failure = edit.failure { reportEditFailure(failure) }
-        saveRecord(id: id, mode: mode, raw: raw, edit: edit, languages: transcript.languages, audioFile: keepAudio ? fileName : nil, delivery: outcome.code)
+        saveRecord(id: id, mode: mode, raw: raw, edit: edit, languages: transcript.languages, audioFile: keepAudio ? fileName : nil, delivery: outcome.code, translation: snapshot.translation)
         Log.info("session done audio=\(String(format: "%.1f", recording.duration))s asr=\(String(format: "%.2f", timing.recognition ?? 0))s ready=\(String(format: "%.2f", timing.speechToText ?? 0))s delivered=\(String(format: "%.2f", timing.speechToDelivery ?? 0))s ahead=\(String(format: "%.1f", aheadSeconds))s\(firstInserted.map { String(format: " first=%.2fs", $0.timeIntervalSince(timing.recordingEnded ?? $0)) } ?? "") cold=\(transcript.cold) outcome=\(outcome.code)")
 
         // 4. Optional learning feedback. The text is already delivered; the hint, if any,
@@ -460,22 +668,48 @@ struct Notice: Equatable, Identifiable {
         notice = Notice(text: Self.message(for: failure), action: failure.isProviderSetup ? .openProvider : .retryEdit)
     }
 
+    /// Gets the text service ready while the person still speaks. The model in the app is loaded
+    /// and reads the mode's instructions, which are the longest part of every request.
+    private func warmUpProvider(for mode: Mode? = nil) {
+        let provider = provider
+        guard provider.builtIn else { Task.detached(priority: .utility) { await TextProvider.warmUp(provider) }; return }
+        guard LocalModelServer.installed(LocalModelCatalog.editing) != nil else { return }
+        // One request at a time: an unfinished tip about the last text must not delay this one.
+        // It can still be asked for in History.
+        feedbackTask?.cancel()
+        var prompt: Data?
+        if let mode, mode.cleanup.usesEditor {
+            prompt = try? JSONSerialization.data(withJSONObject: TextProvider.builtInBody(system: EditorPrompt.system(for: mode), user: EditorPrompt.wrap(""), maxOutputTokens: 1))
+        }
+        Task { [editingModels, prompt] in await editingModels.prepare(LocalModelCatalog.editing, prompt: prompt) }
+    }
+
+    /// Switches editing and language tips to the model in the app, or back to the service.
+    func useBuiltInEditor(_ on: Bool) { settings.provider.builtIn = on }
+
     /// True when a mode's automatic editing or learning cannot run with the current provider setup.
     func providerUnavailable(for mode: Mode) -> Bool {
         guard mode.needsProviderAutomatically else { return false }
         if provider.localOnly && !provider.isOnDevice { return true }
         if provider.requiresCredential && !hasCredential { return true }
+        if provider.builtIn && LocalModelServer.installed(LocalModelCatalog.editing) == nil { return true }
         return false
     }
 
     /// The engine a mode actually uses now (`auto` decided by languages and what is installed).
     func engine(for mode: Mode) -> RecognizerChoice {
-        mode.recognizer.resolved(spokenLanguages: mode.spokenLanguages, parakeetInstalled: ParakeetInstallation.current() != nil)
+        mode.recognizer.resolved(spokenLanguages: mode.spokenLanguages, parakeetInstalled: ParakeetInstallation.current() != nil, nativeInstalled: NativeInstallation.installedIDs)
     }
 
     private func recognize(_ url: URL, mode: Mode, seconds: Double) async throws -> Transcript {
         switch engine(for: mode) {
         case .auto: throw RecognizerError.runtimeMissing // resolved above; never reached
+        case .native:
+            guard let file = NativeInstallation.installed(ModelCatalog.nativeModel(spokenLanguages: mode.spokenLanguages)) else { throw RecognizerError.modelMissing }
+            do {
+                let result = try await native.transcribe(url, languages: mode.spokenLanguages, model: file, vocabulary: Array(history.recognitionHints.prefix(40)))
+                return Transcript(text: result.text, languages: result.languages, seconds: result.seconds, cold: result.cold)
+            } catch let failure as NativeEngine.Failure { throw Self.recognizerError(failure) }
         case .whisper:
             guard let installation = WhisperInstallation.current() else { throw RecognizerError.runtimeMissing }
             return try await whisper.transcribe(url, languages: mode.spokenLanguages, prompt: recognitionPrompt, audioSeconds: seconds, installation: installation)
@@ -501,6 +735,10 @@ struct Notice: Equatable, Identifiable {
     private func startRecognizingAhead(_ url: URL, mode: Mode) {
         aheadTimer?.invalidate()
         aheadSeconds = 0
+        if engine(for: mode) == .native {
+            startNativeAhead(url, mode: mode)
+            return
+        }
         guard engine(for: mode) == .whisper, let installation = WhisperInstallation.current() else { return }
         aheadTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -514,6 +752,45 @@ struct Notice: Equatable, Identifiable {
                     if let seconds { self?.aheadSeconds = seconds }
                 }
             }
+        }
+    }
+
+    /// The same for the engine inside the app. It divides the recording by itself, so this only has
+    /// to come by often enough; there is nothing to do before the first piece is complete.
+    private func startNativeAhead(_ url: URL, mode: Mode) {
+        guard let file = NativeInstallation.installed(ModelCatalog.nativeModel(spokenLanguages: mode.spokenLanguages)) else { return }
+        let vocabulary = Array(history.recognitionHints.prefix(40))
+        aheadTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.phase == .recording, !self.aheadRunning,
+                      let started = self.timing.recordingStarted, Date().timeIntervalSince(started) >= Double(SpeechPieces.maximum / SpeechPieces.sampleRate) else { return }
+                self.aheadRunning = true
+                Task { [weak self] in
+                    let seconds = try? await self?.native.recognizeAhead(url, languages: mode.spokenLanguages, model: file, vocabulary: vocabulary)
+                    self?.aheadRunning = false
+                    if let seconds { self?.aheadSeconds = seconds }
+                }
+            }
+        }
+    }
+
+    private static func recognizerError(_ failure: NativeEngine.Failure) -> RecognizerError {
+        switch failure {
+        case .modelMissing: return .modelMissing
+        case .badAudio: return .badAudio
+        case .memory: return .memory
+        case .engine(let detail):
+            Log.error("native engine: \(detail)")
+            return .failed("engine")
+        }
+    }
+
+    static func message(forTranslation error: Error) -> String {
+        switch error as? TranslationFailure {
+        case .languagesMissing: tr("translate.error.languages")
+        case .unavailable: tr("translate.error.unavailable")
+        case .rejected, .failed: tr("translate.error.failed")
+        case nil: message(for: error)
         }
     }
 
@@ -539,6 +816,8 @@ struct Notice: Equatable, Identifiable {
     private func recognizerProblem(for mode: Mode) -> Notice? {
         switch engine(for: mode) {
         case .auto: break
+        case .native:
+            if NativeInstallation.installed(ModelCatalog.nativeModel(spokenLanguages: mode.spokenLanguages)) == nil { return Notice(text: tr("notice.installNative"), action: .openRecognizer) }
         case .whisper:
             if WhisperInstallation.current() == nil { return Notice(text: tr("notice.installRecognizer"), action: .openRecognizer) }
             if case .failed = recognizer { return Notice(text: tr("notice.recognizerFailed"), action: .openRecognizer) }
@@ -553,10 +832,10 @@ struct Notice: Equatable, Identifiable {
 
     // MARK: Results and history
 
-    private func saveRecord(id: UUID, mode: Mode, raw: String, edit: EditResult?, languages: [String], audioFile: String?, delivery: String) {
+    private func saveRecord(id: UUID, mode: Mode, raw: String, edit: EditResult?, languages: [String], audioFile: String?, delivery: String, translation: TranslationPair? = nil) {
         guard settings.retention.keepText else { return }
         let note: String? = edit?.failure.map { Self.message(for: $0) }
-        let record = DictationRecord(id: id, modeName: mode.name, modeSymbol: mode.symbol, raw: raw, edited: edit?.edited, detectedLanguage: languages.first, audioFile: audioFile, timing: timing, delivery: delivery, editNote: note)
+        let record = DictationRecord(id: id, modeName: mode.name, modeSymbol: mode.symbol, raw: raw, edited: edit?.edited, detectedLanguage: languages.first, audioFile: audioFile, timing: timing, delivery: delivery, editNote: note, translation: translation)
         history.upsert(record)
         applyRetention()
     }
@@ -601,7 +880,7 @@ struct Notice: Equatable, Identifiable {
 
     func open(_ record: DictationRecord) {
         guard !isBusy else { return }
-        result = SessionResult(recordID: record.id, modeName: record.modeName, raw: record.raw, edited: record.edited, output: record.output, outcome: nil, editFailure: nil, editIssues: [], destination: nil, languages: record.detectedLanguage.map { [$0] } ?? [], timing: record.timing, feedback: record.feedback, feedbackState: record.feedback == nil ? .none : .ready, learningLevel: .onDemand, learningLanguage: record.feedback?.learningLanguage ?? activeMode.learningLanguage, audioFile: record.audioFile, transcriptConfirmed: record.transcriptConfirmed)
+        result = SessionResult(recordID: record.id, modeName: record.modeName, raw: record.raw, edited: record.edited, output: record.output, outcome: nil, editFailure: nil, editIssues: [], destination: nil, languages: record.detectedLanguage.map { [$0] } ?? [], timing: record.timing, feedback: record.feedback, feedbackState: record.feedback == nil ? .none : .ready, learningLevel: .onDemand, learningLanguage: record.feedback?.learningLanguage ?? activeMode.learningLanguage, audioFile: record.audioFile, transcriptConfirmed: record.transcriptConfirmed, translation: record.translation)
         phase = nil
     }
 
@@ -763,6 +1042,7 @@ struct Notice: Equatable, Identifiable {
                 }
             } catch {
                 guard let self, self.result?.recordID == recordID else { return }
+                if Task.isCancelled { self.result?.feedbackState = .none; return }
                 self.result?.feedbackState = .failed(Self.message(for: error))
             }
         }
@@ -921,15 +1201,25 @@ struct Notice: Equatable, Identifiable {
     var provider: ProviderSettings {
         guard let qaModel = ProcessInfo.processInfo.environment["SAIDRIGHT_QA_LOCAL_MODEL"] else { return settings.provider }
         var p = ProviderSettings()
+        p.localOnly = true
+        if qaModel == "built-in" { p.builtIn = true; return p }
         p.kind = .compatible
         p.compatibleBaseURL = "http://localhost:11434/v1"
         p.compatibleModel = qaModel
         p.compatibleNoReasoning = true
-        p.localOnly = true
         return p
     }
 
+    private func builtInProvider() -> TextProvider {
+        var settings = provider
+        settings.builtIn = true
+        var local = TextProvider(settings: settings, credential: nil, transport: LocalModelTransport(server: editingModels, model: LocalModelCatalog.editing))
+        local.timeout = 120 // a slow Mac with a long text; the wait can be cancelled
+        return local
+    }
+
     func makeProvider() throws -> TextProvider {
+        if provider.builtIn { return builtInProvider() }
         var credential: String?
         if provider.kind == .openAI || !provider.isOnDevice {
             credential = Keychain.read(provider.credentialAccount)
@@ -966,8 +1256,42 @@ struct Notice: Equatable, Identifiable {
 
     func stopParakeet() { parakeet.stop() }
 
+    /// Loads the native model of the active mode, so the first dictation does not wait for it.
+    private func warmUpNativeIfUsed() -> Bool {
+        guard engine(for: activeMode) == .native, let file = NativeInstallation.installed(ModelCatalog.nativeModel(spokenLanguages: activeMode.spokenLanguages)) else { return false }
+        recognizer = .loading
+        Task {
+            do {
+                try await native.prepare(model: file)
+                recognizer = .ready
+            } catch {
+                recognizer = .failed(Self.message(for: (error as? NativeEngine.Failure).map(Self.recognizerError) ?? error))
+            }
+        }
+        return true
+    }
+
+    /// Another mode may need another model; loading it now hides the wait.
+    func warmUpNativeForActiveMode() { _ = warmUpNativeIfUsed() }
+
+    func stopNative() { native.stop() }
+
+    /// After a native model was installed: modes it is meant for choose their engine
+    /// automatically again, which now means this model.
+    func useNativeEngine(for entry: SpeechModel) {
+        for var mode in modes.modes where [.whisper, .parakeet].contains(mode.recognizer) && ModelCatalog.nativeModel(spokenLanguages: mode.spokenLanguages).id == entry.id {
+            mode.recognizer = .auto
+            modes.update(mode)
+        }
+        if !modes.modes.contains(where: { engine(for: $0) == .parakeet }) { parakeet.stop() }
+        warmUpRecognizer()
+    }
+
     func warmUpRecognizer() {
         warmUpParakeetIfUsed()
+        // Whisper's worker holds about 1.9 GB; it only runs when some mode still uses it.
+        if !modes.modes.contains(where: { engine(for: $0) == .whisper }) { whisper.stop() }
+        if warmUpNativeIfUsed() { return }
         guard let installation = WhisperInstallation.current() else { recognizer = .notInstalled; return }
         recognizer = .loading
         Task {

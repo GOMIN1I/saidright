@@ -39,12 +39,12 @@ DYNAMIC = {
     'linger': ['short', 'long', 'untilDismissed'],
     'depth': ['brief', 'thorough'],
     'level': ['beginner', 'intermediate', 'advanced'],
-    'model': ['whisper-large-v3-turbo', 'parakeet-tdt-0.6b-v3', 'whisper-small', 'apple-on-device'],
+    'model': ['gigaam-multilingual-v2', 'whisper-large-v3-turbo-native', 'whisper-large-v3-turbo', 'parakeet-tdt-0.6b-v3', 'whisper-small', 'apple-on-device'],
     'hintkind': ['grammar', 'vocabulary', 'punctuation', 'slip', 'possibleRecognitionError', 'style'],
     'color': ['blue', 'pink', 'teal', 'violet', 'amber', 'lime', 'white'],
 }
 # Keys referenced through variables rather than tr("literal").
-EXTRA = ['ollama.gemma4_e2b', 'ollama.qwen3_4b', 'ollama.gemma4_e4b', 'capsule.recording', 'capsule.processing', 'capsule.done', 'capsule.doneElsewhere', 'capsule.noSpeech', 'capsule.error', 'capsule.cancelled']
+EXTRA = ['capsule.recording', 'capsule.processing', 'capsule.done', 'capsule.doneElsewhere', 'capsule.noSpeech', 'capsule.error', 'capsule.cancelled']
 
 # Synonym keys for settings search: e(..., syn: "syn.x").
 SYNONYM = re.compile(r'syn: "([^"]+)"')
